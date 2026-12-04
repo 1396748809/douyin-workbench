@@ -91,11 +91,11 @@ Test-Path "$env:LOCALAPPDATA\douyin-open-cli\bin\douyin-open-cli.exe"  # 默认�
 **别把这句理解成「去网上搜这个技能」。** 这里的「没找到」专指**本机找不到文件**。
 用户问「这技能在哪找」，答案才是 GitHub 搜 `抖音AI工具箱` 或 `douyin-workbench`。
 
-## 扫码成功那一刻：给用户 6 个可选项
+## 扫码成功那一刻：给用户 8 个可选项
 
 `CLI auth login` 给出二维码链接、用户扫完，`CLI auth status` 返回 `logged_in: true` 之后，
 **不要只说一句「授权成功，请问要做什么」**，也不要自己挑一件事先跑起来。
-按下面这 6 条原样列给用户，编号 A–F，每条一行，说完停下等他挑：
+按下面这 8 条原样列给用户，编号 A–H，每条一行，说完停下等他挑：
 
 | | 选项 | 干什么 | 背后命令 |
 |---|---|---|---|
@@ -105,12 +105,20 @@ Test-Path "$env:LOCALAPPDATA\douyin-open-cli\bin\douyin-open-cli.exe"  # 默认�
 | **D** | 帮你找选题 | 按关键词搜视频，看同行在讲什么 | `CLI search all --keyword <词>` |
 | **E** | 看你最近刷过什么、搜过什么 | 观看历史 + 搜索历史，反推你的兴趣与卡点 | `CLI history video` / `CLI history search` |
 | **F** | 看你的账号资料和 AI 分身 | 主页数据、分身开通了哪些场景 | `CLI user profile` / `CLI avatar biz list` |
+| **G** | 给我一个链接，把口播转成文字稿 | 平台字幕优先，没字幕才只取音轨转写并给摘要 | `douyin-download` 技能（需本机 Python） |
+| **H** | 给我出一份最近报告 | 近 7 天的作品、评论、搜索和同行选题汇成一页复盘，**出 5 套版式给你挑** | `CLI video list` + `CLI history comment` + `CLI history search` + `CLI search all` 汇总 |
 
-三条配套规矩：
+六条配套规矩：
 
-1. **只列一次。** 用户挑了一个就去做那一个，别把 6 条挨个跑一遍——那是 6 次授权调用，不是 6 个功能演示。
+1. **只列一次。** 用户挑了一个就去做那一个，别把 8 条挨个跑一遍——那是 8 次授权调用，不是 8 个功能演示。
 2. **C 项要等链接。** 用户挑 C 但没给链接时，只回一句「把抖音分享链接或 `aweme_id` 发我」，不要拿搜索结果里的 id 顶替。
-3. **选项之外的需求照常接。** 这 6 条是入口，不是白名单；用户说别的，按「能查什么、不能查什么」那张表判断。
+3. **选项之外的需求照常接。** 这 8 条是入口，不是白名单；用户说别的，按「能查什么、不能查什么」那张表判断。
+4. **G 项先查 Python。** 跑一句 `python --version`；缺了就明说「转写要用本机 Python，现在没装上」，给出 <https://www.python.org/downloads/>，Windows 必须勾 `Add python.exe to PATH`；装完回一句话就继续，不用重装技能。
+5. **H 项报数带口径。** 每类数字都注明是哪个命令取的、时间窗是哪段；取不到就写「接口未返回」，不要估算。
+6. **H 项出 5 套版式，直接出图。** 取完数后把同一份数字套 5 套版式（大字报 / 三栏卡片 / 深色数据墙 / 时间轴 / 极简白），各截一张 PNG 让用户挑，挑完再定稿。
+   - **图里的字必须由程序写进 HTML，不许交给文生图。** 文生图会画错中文、会编数字，等于把「数字只从工具返回值里取」拆掉；文生图最多画无字的封面底图。
+   - 截图命令（本机实测可用，中文不乱码）：`chrome --headless --disable-gpu --screenshot=out.png --window-size=900,1200 --hide-scrollbars file.html`
+   - Chrome 不在默认路径时先 `Get-Command chrome` 摸一下；找不到就问用户装没装 Chrome，别默默退回只给 HTML。
 
 ## 标准流程
 
