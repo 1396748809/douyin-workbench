@@ -108,14 +108,34 @@ douyin-open-cli auth status  # 期望 logged_in: true
 
 想让它在中英文界面都显示得好看，再往同一个目录放一份 `.skill-metadata.yaml`——中英繁港日葡六套显示名、描述和示例问法。结构和生成方法见 [qwen/README.md](qwen/README.md)。
 
-## 它做不到什么（写在前面，省得你试）
+## 能查什么、不能查什么（7 条，写在前面省得你试）
 
-| 你以为能做 | 实际 |
-|---|---|
-| 看自己作品的播放和点赞 | 取不到。`video list` 返回的 20 条全被 `block_douyin_connector_privacy_video` 过滤，`ItemIds: []`、`AwemeList: []` |
-| 发短视频 | 做不到。只覆盖文案与图文（`video publish text` / `upload-image`），视频得在抖音 App 里发 |
-| 删作品 | 做不到，工具集里没有 |
-| 评论互动 | 要对应授权范围，没勾就直接说「需要重新授权」，不假装能调 |
+| # | 要做的事 | 能不能 | 走哪条命令 |
+|---|---|---|---|
+| 1 | **查自己的作品** | ✅ 能 | `video list` |
+| 2 | **查任意视频下的评论** | ✅ 能 | `comment list --video-id <id>`，id 填谁都行，不用关注、不用是作者 |
+| 3 | 查自己收到的评论 | ⚠️ 要授权范围 | `comment` 系列；没勾就直接说「需要重新授权」，不假装能调 |
+| 4 | 搜选题 / 搜账号 | ⚠️ 看版本 | `search all --keyword`；老版本没这条子命令就明说没有 |
+| 5 | 查别人作品的详情 | ❌ 不能 | 接口不开放，别拿搜索结果里的标题当详情 |
+| 6 | 下载视频文件 | ❌ 不能 | 只给元数据和文案，不拉媒体流；要文件得在抖音 App 里存 |
+| 7 | 删作品 | ❌ 不能 | 工具集里没有 |
+
+另外两条常被问的：**发短视频** 做不到，只覆盖文案与图文（`video publish text` / `upload-image`）；**自己作品的播放和点赞** 取不到——`video list` 返回的 20 条全被 `block_douyin_connector_privacy_video` 过滤（`ItemIds: []`、`AwemeList: []`），这是服务端隐私过滤，换 token 也没用。
+
+## 扫码成功那一刻：它会给你 6 个选项
+
+授权一过，它不会干巴巴问一句「要做什么」，而是按 A–F 列出来让你挑一个：
+
+| | 选项 | 背后命令 |
+|---|---|---|
+| **A** | 搜你的近期评论 | `history comment` |
+| **B** | 分析你的视频 | `video list` → `video get` |
+| **C** | 给我一个链接，查它的评论区 | `comment list --video-id <id>` |
+| **D** | 帮你找选题 | `search all --keyword <词>` |
+| **E** | 看你最近刷过什么、搜过什么 | `history video` / `history search` |
+| **F** | 看你的账号资料和 AI 分身 | `user profile` / `avatar biz list` |
+
+只列一次，你挑一个它做那一个。挑 C 但没给链接，它只会回一句「把分享链接或 `aweme_id` 发我」。
 
 ## 千问办公专属的四个坑
 
