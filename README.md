@@ -9,7 +9,7 @@
 
 > English: [README.en.md](README.en.md)
 
-> **一句话找我**：①直接拿我发的 `抖音AI工具箱-skill.zip`——**不用解压**，整个包丢给 Agent 就能装；②或在 GitHub 搜 `抖音AI工具箱` 或 `douyin-workbench`，仓库就是 https://github.com/1396748809/douyin-workbench 。两条路是同一个包；本机缺 `douyin-open-cli` 时它会先问你一句要不要从同一个仓库拉一份。
+> **一句话找我**：①直接拿我发的 `抖音AI工具箱-skill.zip`——**不用解压**，整个包丢给 Agent 就能装；②或在 GitHub 搜 `抖音AI工具箱` 或 `douyin-workbench`，仓库就是 https://github.com/1396748809/douyin-workbench ；③或从夸克网盘拿同一个包：https://pan.quark.cn/s/77e135376cf2 （在「千问办公资料包」里，点下载拿到的是 zip 本身）。三条路是同一个包；本机缺 `douyin-open-cli` 时它会先问你一句要不要从同一个仓库拉一份。
 
 ## 玩法
 
@@ -81,6 +81,8 @@ codebuddy -p "只回四个字：通道正常" --output-format text
 douyin-open-cli --version    # 期望 1.0.4 或更新
 douyin-open-cli auth status  # 期望 logged_in: true
 ```
+
+> **只有「转成文字稿」这一件事才需要 Python。** 只查数据、发布图文，装完 CLI 就够了；要转写时本机得有 Python 3（<https://www.python.org/downloads/>，Windows 安装界面**必须勾 `Add python.exe to PATH`**）和 `faster-whisper`（首次会下载几百 MB 模型）。缺 Python 时技能会在对话里直接说「缺的是 Python」并给这个下载地址，不会含糊丢一句「环境不支持」；装完回一句话就能继续，不用重装技能。
 
 ### 2. 按宿主接上
 
