@@ -5,7 +5,7 @@ description: "Run the Douyin open-platform CLI through the attached `douyin` MCP
 description_zh: "通过已挂载的 `douyin` MCP 连接器调用抖音开放平台 CLI：搜选题、列自己的作品与数据、准备图文/文案投稿、发布。当用户要搜抖音选题、复盘自己作品、准备或发布抖音图文时使用。三条硬规则：数字只由 CLI 返回、不许模型估算；发布必须由人显式确认；dy_search 的结果是搜索结果样本，不是全站样本。"
 ---
 
-# 抖音百宝箱
+# 抖音AI工具箱
 
 本技能不自己算数，也不自己发帖。它只做一件事：**决定什么时候该调哪个 `dy_*` 工具，以及拿到结果之后该怎么解释**。
 
