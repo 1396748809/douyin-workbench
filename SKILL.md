@@ -1,8 +1,8 @@
 ---
 name: douyin-workbench
 version: 1.0.0
-description: "Run the Douyin open-platform CLI through the attached `douyin` MCP connector to search topics, list your published videos, prepare a post, and publish text or image posts. Use when the user wants to find Douyin topics, review their own works and stats, draft or prepare a Douyin caption/image post, or publish to Douyin. Hard rules: the numbers always come from the CLI (never estimated by the model), publishing never happens without an explicit human confirm, and dy_search results are a search-result sample, never a whole-platform sample. When the CLI is not found on this machine, ask the user whether to download it from the GitHub repo instead of failing."
-description_zh: "通过已挂载的 `douyin` MCP 连接器调用抖音开放平台 CLI：搜选题、列自己的作品与数据、准备图文/文案投稿、发布。当用户要搜抖音选题、复盘自己作品、准备或发布抖音图文时使用。三条硬规则：数字只由 CLI 返回、不许模型估算；发布必须由人显式确认；dy_search 的结果是搜索结果样本，不是全站样本。本机找不到 CLI 时先问用户要不要从 GitHub 仓库下载，不要直接判失败。"
+description: "Run the Douyin open-platform CLI through the attached `douyin` MCP connector to search topics, list your published videos, list comments under any video, prepare a post, and publish text or image posts. Use when the user wants to find Douyin topics, review their own works and stats, read the comment section of someone else's video, draft or prepare a Douyin caption/image post, or publish to Douyin. Hard rules: the numbers always come from the CLI (never estimated by the model), publishing never happens without an explicit human confirm, and dy_search results are a search-result sample, never a whole-platform sample. When the CLI is not found on this machine, ask the user whether to download it from the GitHub repo instead of failing."
+description_zh: "通过已挂载的 `douyin` MCP 连接器调用抖音开放平台 CLI：搜选题、列自己的作品与数据、看任意视频下的评论、准备图文/文案投稿、发布。当用户要搜抖音选题、复盘自己作品、翻别人视频的评论区、准备或发布抖音图文时使用。三条硬规则：数字只由 CLI 返回、不许模型估算；发布必须由人显式确认；dy_search 的结果是搜索结果样本，不是全站样本。本机找不到 CLI 时先问用户要不要从 GitHub 仓库下载，不要直接判失败。"
 ---
 
 # 抖音AI工具箱
@@ -20,6 +20,23 @@ description_zh: "通过已挂载的 `douyin` MCP 连接器调用抖音开放平�
 | `dy_auth` | `action: "status" \| "begin"` | 授权状态 / 二维码链接 | 任何工具报「未授权」 |
 | `dy_search` | `keyword: string`, `count?: number` | 条目数组 | 找选题 |
 | `dy_publish` | `title`, `content`, `images?`, `confirm?: boolean` | 预览 / 发布结果 | 投稿 |
+
+## 能查什么、不能查什么
+
+这条边界写死在这里，别到时候靠猜：
+
+| 要做的事 | 能不能 | 走哪条命令 |
+|---|---|---|
+| **查自己的作品** | ✅ 能 | `video list`（`dy_run` 调） |
+| **查别人作品下的评论** | ✅ 能 | `comment list --video-id <id>`，id 填谁都行，不需要是自己发的 |
+| 查别人作品的详情 | ❌ 不能 | 接口不开放，别拿搜索结果里的标题当详情 |
+| 查自己收到的评论 | ⚠️ 要授权范围 | `comment` 系列，没勾对应权限就直接说「需要重新授权」 |
+| 搜选题 / 搜账号 | ⚠️ 看版本 | `search all --keyword`；老版本没这条子命令就明说没有 |
+| 下载视频文件 | ❌ 不能 | 这个 CLI 只给元数据和文案，不拉媒体流 |
+| 删作品 | ❌ 不能 | 工具集里没有 |
+
+**「查别人作品下的评论」是这版的重点能力**：用户甩来一条抖音链接、或者一个 `aweme_id`，
+直接 `comment list --video-id <id>` 拿评论，不用先关注、不用是作者本人。
 
 ## 本机没找到：先问一句要不要去 GitHub 下
 
@@ -75,7 +92,15 @@ dy_run { args: ["video", "list"] }
 
 这一步返回的是**你自己账号的作品**，可以带播放/点赞。要单条详情再用 `video get`。
 
-### 三、投稿：`dy_publish`，两步走
+### 三、看评论：`dy_run` 调 `comment list`
+
+```
+dy_run { args: ["comment", "list", "--video-id", "7300000000000000000"] }
+```
+
+`--video-id` 填任意作品的 id，不限于自己发的。这是本技能里少数能碰到「别人内容」的地方。
+
+### 四、投稿：`dy_publish`，两步走
 
 **第一步永远是预览。** 不传 `confirm`，或显式传 `confirm: false`：
 
@@ -102,6 +127,7 @@ dy_publish {
 ## 什么时候说「做不到」
 
 - 用户要**视频**投稿 → 本连接器只覆盖文案与图文（`video publish text` / `upload-image`）。短视频上传要么走 CLI 的 `video upload` 手工补，要么告诉用户这一步得在抖音 App 里做。
+- 用户要**下载视频文件** → 不做。这个 CLI 不是爬虫，拿不到媒体流；要文件得在抖音 App 里存。
 - 用户要**评论互动 / 粉丝数据** → `dy_run` 里 `comment` 子命令有，但需要相应授权范围；没授权时直接报「需要重新授权并勾选该权限」，不要假装能调。
 - 用户要**删作品** → 工具集里没有，明确说不支持。
 
@@ -133,6 +159,9 @@ dy_publish {
 
 **缺件 ≠ 环境不支持。**
 「本机没装」和「装坏了」是两件事。前者该问一句要不要下，后者才去查路径。把两者混成一句「不支持」，用户会以为这功能废了。
+
+**自己的播放量拿不到是服务端行为，不是掉登录。**
+`video list` 返回的条目普遍带 `block_douyin_connector_privacy_video` 标记，这是隐私过滤，换 token 也没用。别让用户白扫一次码。
 
 ## 输出模板
 
