@@ -9,7 +9,7 @@
 
 > English: [README.en.md](README.en.md)
 
-> **一句话找我**：GitHub 搜 `抖音AI工具箱` 或 `douyin-workbench`，仓库就是 https://github.com/1396748809/douyin-workbench ——下 zip **不用解压**，整个包丢给 Agent 就能装；本机缺 `douyin-open-cli` 时它会先问你一句要不要从同一个仓库拉一份。
+> **一句话找我**：①直接拿我发的 `抖音AI工具箱-skill.zip`——**不用解压**，整个包丢给 Agent 就能装；②或在 GitHub 搜 `抖音AI工具箱` 或 `douyin-workbench`，仓库就是 https://github.com/1396748809/douyin-workbench 。两条路是同一个包；本机缺 `douyin-open-cli` 时它会先问你一句要不要从同一个仓库拉一份。
 
 ## 玩法
 
