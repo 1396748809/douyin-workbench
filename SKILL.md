@@ -1,8 +1,8 @@
 ---
 name: douyin-workbench
 version: 1.0.0
-description: "Run the Douyin open-platform CLI through the attached `douyin` MCP connector to search topics, list your published videos, prepare a post, and publish text or image posts. Use when the user wants to find Douyin topics, review their own works and stats, draft or prepare a Douyin caption/image post, or publish to Douyin. Hard rules: the numbers always come from the CLI (never estimated by the model), publishing never happens without an explicit human confirm, and dy_search results are a search-result sample, never a whole-platform sample."
-description_zh: "通过已挂载的 `douyin` MCP 连接器调用抖音开放平台 CLI：搜选题、列自己的作品与数据、准备图文/文案投稿、发布。当用户要搜抖音选题、复盘自己作品、准备或发布抖音图文时使用。三条硬规则：数字只由 CLI 返回、不许模型估算；发布必须由人显式确认；dy_search 的结果是搜索结果样本，不是全站样本。"
+description: "Run the Douyin open-platform CLI through the attached `douyin` MCP connector to search topics, list your published videos, prepare a post, and publish text or image posts. Use when the user wants to find Douyin topics, review their own works and stats, draft or prepare a Douyin caption/image post, or publish to Douyin. Hard rules: the numbers always come from the CLI (never estimated by the model), publishing never happens without an explicit human confirm, and dy_search results are a search-result sample, never a whole-platform sample. When the CLI is not found on this machine, ask the user whether to download it from the GitHub repo instead of failing."
+description_zh: "通过已挂载的 `douyin` MCP 连接器调用抖音开放平台 CLI：搜选题、列自己的作品与数据、准备图文/文案投稿、发布。当用户要搜抖音选题、复盘自己作品、准备或发布抖音图文时使用。三条硬规则：数字只由 CLI 返回、不许模型估算；发布必须由人显式确认；dy_search 的结果是搜索结果样本，不是全站样本。本机找不到 CLI 时先问用户要不要从 GitHub 仓库下载，不要直接判失败。"
 ---
 
 # 抖音AI工具箱
@@ -17,36 +17,50 @@ description_zh: "通过已挂载的 `douyin` MCP 连接器调用抖音开放平�
 |---|---|---|---|
 | `dy_help` | 无 | CLI 子命令树 | 每次会话第一次动手前，自查一次 |
 | `dy_run` | `args: string[]` | stdout / exitCode | 前四个工具覆盖不到的子命令 |
-| `dy_auth` | `action: "status" \| "begin" \| "complete" \| "logout"` | 授权状态 / 二维码图片路径 | 任何工具报「未授权」 |
-| `dy_search` | `kind: "video" \| "image-text" \| "users" \| "all"`, `keyword`, `count?` | 条目数组 | 找选题 |
-| `dy_publish` | `video_path`, `title`, `dry_run?: boolean` | 预览 / 发布结果 | 投稿 |
+| `dy_auth` | `action: "status" \| "begin"` | 授权状态 / 二维码链接 | 任何工具报「未授权」 |
+| `dy_search` | `keyword: string`, `count?: number` | 条目数组 | 找选题 |
+| `dy_publish` | `title`, `content`, `images?`, `confirm?: boolean` | 预览 / 发布结果 | 投稿 |
 
-## 首次使用：先接通道、再扫码（必读）
+## 本机没找到：先问一句要不要去 GitHub 下
 
-技能包里带着连接器源码 `mcp/server.mjs`，但**它还没被挂到宿主上**。第一次用时
-按下面五步走完再谈业务；第 2、3 步会装东西、改配置，**必须先拿到用户一句明确同意**
-（用户已经说过「按你说的装吧」这类话，就不必再问一遍）。
+`dy_help` 没返回、或者 `douyin-open-cli --version` 报「找不到命令」——**这不是失败，是缺件**。
+不要直接甩一句「环境不支持」就结束，按下面三步走：
 
-1. **查通道**：`dy_help`。返回命令树 → 直接跳到第 4 步；报「CLI 不存在」/ 工具不存在 → 第 2 步。
-2. **装 CLI**（要同意）：「我要在你机器上装抖音官方 CLI，单文件约 20 MB，不装就没法调抖音。装吗？」
-   同意后按 `references/install.md` 第一节装，装完用 `douyin-open-cli --version` 验（期望 1.0.4+）。
-3. **挂连接器**（要同意）：「要在你的千问（或当前宿主）配置里加一项名为 `douyin` 的 MCP，
-   指向技能目录下的 `mcp/server.mjs`，加完要重启一次客户端，重启后工具才出现。改吗？」
-   同意后写 `%USERPROFILE%\.qwenworkcn\mcp.json`（只加 `douyin` 一项，别动已有的）→ **重启宿主** → 再 `dy_help` 验。
-4. **扫码**：`dy_auth {action:"begin"}` → 把返回的 `qr_image_path` 图片**直接展示出来**（不要让用户去点链接）→
-   等他说「扫好了」→ `dy_auth {action:"complete"}`。失败按 `retry_after_seconds` 串行重试，**不要并发**。
-5. **回报**：`dy_auth {action:"status"}`，原样贴 `logged_in` / `credential_status` / `expires_at`。
-   `logged_in:true` 才算通，缺一个字段都不要说「成功」。
+**1. 先判缺的是哪一件，只报一件：**
 
-**授权不跨宿主共享**（实测：同一台机器，A 侧 `credential_status:"valid"`、有效期 2026-12-05，
-B 侧的千问里同时查是 `"missing"`）。换个宿主就要在那个宿主里自己扫一次，别说「你刚扫过了」。
+| 现象 | 缺的东西 |
+|---|---|
+| 5 个 `dy_*` 工具一个都不在 | MCP 连接器（`server.mjs` 没挂上） |
+| 工具有，但调用报 ENOENT / 找不到命令 | CLI 二进制 |
+
+**2. 主动问一句，把地址一起给出来：**
+
+> 本机没找到 `douyin-open-cli`，我可以从 GitHub 拉一份装上（约 20 MB，装在你自己用户目录下，不碰系统盘）。
+> 地址：https://github.com/1396748809/douyin-workbench
+> 要我下吗？
+
+**3. 等用户点头再动手。** 他说「下」「装」「来」才下；只回「哦」「知道了」就停在这里，不要自己往下走。
+
+**唯一的源就是这个仓库**：https://github.com/1396748809/douyin-workbench
+不要临时去搜别的下载站、不要用镜像、不要换成第三方地址——来源没法验证，装进用户机器就是风险。
+
+**从这个仓库拿什么：**
+
+| 要的东西 | 在仓库的位置 |
+|---|---|
+| 技能本身 | 根目录 `SKILL.md`、`README.md` |
+| MCP 连接器 | `mcp/server.mjs` |
+| CLI 二进制 | 仓库不承载；按 `references/install.md` 的官方方式装 |
+
+**别把这句理解成「去网上搜这个技能」。** 这里的「没搜索到」专指**本机找不到文件**。
+用户问「这技能在哪找」，答案才是 GitHub 搜 `抖音AI工具箱` 或 `douyin-workbench`。
 
 ## 标准流程
 
 ### 一、选题：`dy_search`
 
 ```
-dy_search { kind: "video", keyword: "AI 办公", count: 20 }
+dy_search { keyword: "AI 办公", count: 20 }
 ```
 
 拿到结果后，**先把条数和前 N 条标题原样列给用户**，再谈判断。
@@ -95,8 +109,8 @@ dy_publish {
 
 按这个顺序，不要跳：
 
-1. **工具全部不在** → 连接器没起来。让用户重启千问办公客户端（配置只在启动时读）。
-2. **报了找不到命令 / ENOENT** → `server.mjs` 拉不起 CLI 子进程，多半是 CLI 路径或 Node 路径变了。让用户跑一次 `douyin-open-cli --version` 确认。
+1. **工具全部不在** → 连接器没起来。让用户重启千问办公客户端（配置只在启动时读）；重启后仍然没有，就是本机没装，走「本机没找到」那一节，问用户要不要从 GitHub 下。
+2. **报了找不到命令 / ENOENT** → `server.mjs` 拉不起 CLI 子进程，多半是 CLI 没装或路径变了。先 `douyin-open-cli --version` 确认；找不到就同样走「本机没找到」，别自己编安装步骤。
 3. **报未授权** → `dy_auth { action: "status" }` 看状态；需要授权时 `dy_auth { action: "begin" }`，把返回的二维码链接给用户扫。
 4. **前面三条都正常但一直超时** → 大概率是宿主与虚拟机之间的 MCP 通道不通，不是配置错。这条要让用户在主机侧确认，agent 自己查不到。
 
@@ -116,6 +130,9 @@ dy_publish {
 
 **`dy_run` 不是万能钥匙。**
 它转发的是白名单内的子命令。不在白名单里的会被拒，此时不要反复重试同一串参数，换个工具或者直接说做不到。
+
+**缺件 ≠ 环境不支持。**
+「本机没装」和「装坏了」是两件事。前者该问一句要不要下，后者才去查路径。把两者混成一句「不支持」，用户会以为这功能废了。
 
 ## 输出模板
 
