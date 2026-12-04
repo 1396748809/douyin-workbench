@@ -1,25 +1,69 @@
 # 抖音百宝箱 · douyin-workbench
 
-> 基于抖音开放平台命令行工具（`douyin-open-cli`）做的 Agent Skill，主战场是 **千问办公**。
-> 装上以后用人话就能让它搜选题、复盘作品、准备图文投稿、反查自己的评论记录。
+> 把抖音开放平台命令行工具（`douyin-open-cli`）包成一个 Agent Skill。
+> 三个宿主实测可跑：**DS Bot**、**千问办公**、**WorkBuddy**。一份技能，三种接法。
+
+装上以后用人话就能让它搜选题、复盘作品、准备图文投稿、反查自己的评论记录。
 
 这不是又一个「AI 帮你写文案」的壳。它管的是**数字从哪来**：所有条数、点赞、播放量只从 CLI 的返回值里取，模型不许估；发布必须等你看到预览后亲口确认。
+
+> English: [README.en.md](README.en.md)
 
 ## 玩法
 
 | 玩法 | 你这样说 | 它做什么 |
 |---|---|---|
-| 搜选题 | 「帮我搜一下 AI 办公方向的选题，20 条」 | 调 `dy_search`，先报真实条数和标题，再挑值得跟的 3 条 |
+| 搜选题 | 「帮我搜一下 AI 办公方向的选题，20 条」 | 调 CLI 的 `search all`，先报真实条数和标题，再挑值得跟的 3 条 |
 | 复盘作品 | 「看看我最近发的作品数据」 | 调 `video list`，有播放/点赞就写，没有的明写「接口未返回」 |
 | 准备图文 | 「把这条图文准备好，先别发」 | 只出预览，字段原样贴给你，等你说「确认」 |
 | 反查评论 | 「我最近给谁评论了」 | `history comment` 拿 `aweme_id`，再 `video get` 补成作者名 |
 | 扫码授权 | 「授权一下抖音」 | 返回二维码链接，你扫，token 落在你自己机器上 |
 
+## 三个宿主，一份技能
+
+差别只在两件事：**技能放哪个目录**、**用什么方式调 CLI**。
+
+| 宿主 | 技能目录 | 怎么调 CLI | 实测 |
+|---|---|---|---|
+| **DS Bot** | `<工作区>/skills/douyin-workbench/` | 本机 shell 直接跑 `douyin-open-cli` | ✅ |
+| **千问办公** | `%USERPROFILE%\.qwenworkcn\v2\1\identities\<身份id>\skills\douyin-workbench\` | 挂 MCP stdio 连接器（server 名不能带点） | ✅ |
+| **WorkBuddy** | `%USERPROFILE%\.codebuddy\skills\douyin-workbench\` | 自带本机 shell，直接跑 CLI | ✅ 2026-12-04 实测 |
+
+对应两份 SKILL.md：
+
+- 根目录 [`SKILL.md`](SKILL.md)——**MCP 版**，走 `dy_*` 工具，给千问办公这类通过连接器接的宿主。
+- [`workbuddy/SKILL.md`](workbuddy/SKILL.md)——**shell 版**，直接命令行调 CLI，给 WorkBuddy、DS Bot 这类自带终端/shell 的宿主。
+
+内容逻辑一样，只有「怎么调」这一段不同。选错版本的症状很典型：MCP 版装到没挂连接器的宿主里，它会一直说「工具不存在」；shell 版装到没终端的宿主里，它会让你「自己开个终端跑一下」。
+
+## WorkBuddy 实测记录（2026-12-04）
+
+宿主：WorkBuddy 5.12.3（Electron 37.10.3 / node 22.21.1）。它内部跑的是 `codebuddy-lite-wb.mjs`，与全局 `codebuddy` v2.184.0 同一套引擎。
+
+技能放进 `~/.codebuddy/skills/douyin-workbench` 后自动被发现，执行的命令与返回：
+
+```powershell
+douyin-open-cli.exe search all --keyword "AI编程" --publish-time 7 --sort-type 1 --count 5
+```
+
+`ok:true`，5 条按点赞降序：**1122 / 756 / 553 / 235 / 147**。前四条与作者本人直接跑 CLI 的结果逐条一致；第五条两次跑分别为 123 与 147（实时数据在动，不是编造）。
+
+**三个坑，踩过才知道：**
+
+1. **App 可能零窗口。** 进程全在跑（主进程 + gpu + network + renderer + crashpad + 一个 `--stdio` 的 daemon），但 `MainWindowHandle=0`，没有任何顶层窗口。此时 GUI 没法操作，走 CLI 更省事。
+2. **App 的登录态不共享给它的 CLI。** 直接跑 WorkBuddy 自带的 `cli\bin\codebuddy`，会报 `Error: Cannot find module '../dist/codebuddy'`；换同目录的 `dist\codebuddy-lite-wb.mjs` 能启动，但报 `Authentication required. Please use /login command to sign in to your account`，设 `WORKBUDDY_CONFIG_DIR` / `CODEBUDDY_CONFIG_DIR` 也不管用。
+3. **正确入口是全局 `codebuddy`。** 已经登录过的全局 CLI 直接可用，无头跑通：
+
+```powershell
+codebuddy -p "只回四个字：通道正常" --output-format text
+# → 通道正常   exit=0
+```
+
 ## 和花叔那版（[huashu-douyin-kit](https://github.com/alchaincyf/huashu-douyin-kit)）什么关系
 
-同一个 CLI，不同的宿主环境。他跑在 Claude Code / Codex / Kimi Code，我们这版跑在千问办公——中间多一层 MCP 连接器和虚拟机 vsock 转发，所以坑也换了一批（见下）。
+同一个 CLI，不同的宿主环境。他跑在 Claude Code / Codex / Kimi Code，中间不需要连接器；我们这版额外验证了千问办公（多一层 MCP 连接器和虚拟机 vsock 转发）和 WorkBuddy（自带 shell）。
 
-覆盖面也不一样：他那版是八个碎片玩法（照妖镜、今日抖音之类），这版是工作台——搜索、复盘、投稿、评论反查，都是发内容的人每天要做的动作。
+覆盖面也不一样：他那版是八个碎片玩法（照妖镜、今日抖音之类），这版是工作台——搜选题、复盘作品、准备图文、评论反查，都是发内容的人每天要做的动作。
 
 ## 装上要三步
 
@@ -32,9 +76,11 @@ douyin-open-cli --version    # 期望 1.0.4 或更新
 douyin-open-cli auth status  # 期望 logged_in: true
 ```
 
-### 2. 配 MCP 连接器
+### 2. 按宿主接上
 
-在 `%USERPROFILE%\.qwenworkcn\mcp.json` 里挂一个 stdio server，指向 `server.mjs`：
+**自带 shell 的宿主（DS Bot / WorkBuddy）**：不用额外配置，把 shell 版 `SKILL.md` 放进技能目录即可。
+
+**千问办公**：在 `%USERPROFILE%\.qwenworkcn\mcp.json` 里挂一个 stdio server，指向 `server.mjs`：
 
 ```json
 {
@@ -54,13 +100,7 @@ douyin-open-cli auth status  # 期望 logged_in: true
 
 ### 3. 放技能
 
-把本仓库的 `SKILL.md` 放到：
-
-```
-%USERPROFILE%\.qwenworkcn\v2\1\identities\<身份id>\skills\douyin-workbench\SKILL.md
-```
-
-刷新技能页就会识别（已安装数 +1）。界面上的「+ 添加 → 上传技能」是另一条路，效果一样。
+把对应版本的 `SKILL.md` 放到上表里那个目录。千问办公刷新技能页就会识别（已安装数 +1）。界面上的「+ 添加 → 上传技能」是另一条路，效果一样。
 
 想让它在中英文界面都显示得好看，再往同一个目录放一份 `.skill-metadata.yaml`——中英繁港日葡六套显示名、描述和示例问法。结构和生成方法见 [qwen/README.md](qwen/README.md)。
 
@@ -68,7 +108,7 @@ douyin-open-cli auth status  # 期望 logged_in: true
 
 | 你以为能做 | 实际 |
 |---|---|
-| 看自己作品的播放和点赞 | 取不到。`video list` 返回的 20 条全被 `connector_privacy_video` 过滤，`ItemIds: []`、`AwemeList: []` |
+| 看自己作品的播放和点赞 | 取不到。`video list` 返回的 20 条全被 `block_douyin_connector_privacy_video` 过滤，`ItemIds: []`、`AwemeList: []` |
 | 发短视频 | 做不到。只覆盖文案与图文（`video publish text` / `upload-image`），视频得在抖音 App 里发 |
 | 删作品 | 做不到，工具集里没有 |
 | 评论互动 | 要对应授权范围，没勾就直接说「需要重新授权」，不假装能调 |
@@ -77,19 +117,20 @@ douyin-open-cli auth status  # 期望 logged_in: true
 
 1. **界面里没有连接器 ≠ 配置错。** 配置只在启动时加载，没有热更新。
 2. **server 名字里不能有点。** 见上。
-3. **agent 跑在虚拟机，MCP 跑在主机。** 中间走 vsock 转发。所以「配置对但调不通」和「配置错」表现一模一样，都是超时。分不清时用 `dy_help` 探一下。
+3. **agent 跑在虚拟机，MCP 跑在主机。** 中间走 vsock 转发。所以「配置对但调不通」和「配置错」表现一模一样，都是超时。分不清时先调一次最轻的工具探一下。
 4. **这个环境里没有终端。** 别跟用户说「请运行 `douyin-open-cli search xxx`」——他在客户端里没有 shell。要么自己调工具，要么让他去主机开 PowerShell。
 
 ## 三条硬规则
 
 1. **数字只从工具返回值里取。** 没返回的写「未取到」，不推断、不「大约」。
 2. **发布不可逆。** 永远先给预览。用户说「直接发别问了」——那是别问第二次，不是别看。
-3. **`dy_search` 是搜索样本。** 报数必须带口径：「本次搜索返回 N 条，是搜索结果样本，不代表全站」。
+3. **搜索结果只是样本。** 报数必须带口径：「本次搜索返回 N 条，是搜索结果样本，不代表全站」。
 
 ## 目录
 
 ```
-SKILL.md                    # 技能本体，agent 读的就是这个
+SKILL.md                    # MCP 版技能（千问办公这类走连接器的宿主）
+workbuddy/SKILL.md          # shell 版技能（DS Bot / WorkBuddy 这类自带 shell 的宿主）
 qwen/README.md              # 千问办公六语言显示配置怎么配（可选）
 references/install.md       # 三步安装的完整版 + 排障顺序
 LICENSE                     # MIT
