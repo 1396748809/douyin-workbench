@@ -17,16 +17,36 @@ description_zh: "通过已挂载的 `douyin` MCP 连接器调用抖音开放平�
 |---|---|---|---|
 | `dy_help` | 无 | CLI 子命令树 | 每次会话第一次动手前，自查一次 |
 | `dy_run` | `args: string[]` | stdout / exitCode | 前四个工具覆盖不到的子命令 |
-| `dy_auth` | `action: "status" \| "begin"` | 授权状态 / 二维码链接 | 任何工具报「未授权」 |
-| `dy_search` | `keyword: string`, `count?: number` | 条目数组 | 找选题 |
-| `dy_publish` | `title`, `content`, `images?`, `confirm?: boolean` | 预览 / 发布结果 | 投稿 |
+| `dy_auth` | `action: "status" \| "begin" \| "complete" \| "logout"` | 授权状态 / 二维码图片路径 | 任何工具报「未授权」 |
+| `dy_search` | `kind: "video" \| "image-text" \| "users" \| "all"`, `keyword`, `count?` | 条目数组 | 找选题 |
+| `dy_publish` | `video_path`, `title`, `dry_run?: boolean` | 预览 / 发布结果 | 投稿 |
+
+## 首次使用：先接通道、再扫码（必读）
+
+技能包里带着连接器源码 `mcp/server.mjs`，但**它还没被挂到宿主上**。第一次用时
+按下面五步走完再谈业务；第 2、3 步会装东西、改配置，**必须先拿到用户一句明确同意**
+（用户已经说过「按你说的装吧」这类话，就不必再问一遍）。
+
+1. **查通道**：`dy_help`。返回命令树 → 直接跳到第 4 步；报「CLI 不存在」/ 工具不存在 → 第 2 步。
+2. **装 CLI**（要同意）：「我要在你机器上装抖音官方 CLI，单文件约 20 MB，不装就没法调抖音。装吗？」
+   同意后按 `references/install.md` 第一节装，装完用 `douyin-open-cli --version` 验（期望 1.0.4+）。
+3. **挂连接器**（要同意）：「要在你的千问（或当前宿主）配置里加一项名为 `douyin` 的 MCP，
+   指向技能目录下的 `mcp/server.mjs`，加完要重启一次客户端，重启后工具才出现。改吗？」
+   同意后写 `%USERPROFILE%\.qwenworkcn\mcp.json`（只加 `douyin` 一项，别动已有的）→ **重启宿主** → 再 `dy_help` 验。
+4. **扫码**：`dy_auth {action:"begin"}` → 把返回的 `qr_image_path` 图片**直接展示出来**（不要让用户去点链接）→
+   等他说「扫好了」→ `dy_auth {action:"complete"}`。失败按 `retry_after_seconds` 串行重试，**不要并发**。
+5. **回报**：`dy_auth {action:"status"}`，原样贴 `logged_in` / `credential_status` / `expires_at`。
+   `logged_in:true` 才算通，缺一个字段都不要说「成功」。
+
+**授权不跨宿主共享**（实测：同一台机器，A 侧 `credential_status:"valid"`、有效期 2026-12-05，
+B 侧的千问里同时查是 `"missing"`）。换个宿主就要在那个宿主里自己扫一次，别说「你刚扫过了」。
 
 ## 标准流程
 
 ### 一、选题：`dy_search`
 
 ```
-dy_search { keyword: "AI 办公", count: 20 }
+dy_search { kind: "video", keyword: "AI 办公", count: 20 }
 ```
 
 拿到结果后，**先把条数和前 N 条标题原样列给用户**，再谈判断。

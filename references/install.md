@@ -79,7 +79,7 @@ server 暴露 5 个工具：`dy_help`、`dy_run`、`dy_auth`、`dy_search`、`dy
 | 项 | 结果 | 口径 |
 |---|---|---|
 | 账号资料 | 拿得到 | `Nickname`、`AwemeCount` 等，`auth status` 之后可读 |
-| 搜索 | 拿得到 | `dy_search` 返回条目数组，`err_no: 0` |
+| 搜索 | **已下线**（2026-12-04 实测） | `search video --keyword 美食` → `ok:false`、`err_no:28001056`、`该能力API已下线，不再支持调用`、`retryable:false`、`http_status:200`；改参数重试没用 |
 | 评论历史 | 拿得到 | `history comment` 必须带 `--start-time` 与 `--end-time`，否则报 `INVALID_ARGUMENT` |
 | 单条作品详情 | 拿得到 | `video get --video-id <id>`；作者名在 `RelatedUserInfo`，不在 `AuthorInfo` |
 | 自己作品列表 | **过滤后为空** | `video list` 20 条全被 `connector_privacy_video` 过滤 |
