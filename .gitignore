@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# 本机产物与授权态
+*.log
+out/
+output/
+.qwenworkcn/
+mcp.json
+*.token
+*.cookie
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
