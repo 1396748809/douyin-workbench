@@ -106,7 +106,7 @@ Test-Path "$env:LOCALAPPDATA\douyin-open-cli\bin\douyin-open-cli.exe"  # 默认�
 | **E** | 看你最近刷过什么、搜过什么 | 观看历史 + 搜索历史，反推你的兴趣与卡点 | `CLI history video` / `CLI history search` |
 | **F** | 看你的账号资料和 AI 分身 | 主页数据、分身开通了哪些场景 | `CLI user profile` / `CLI avatar biz list` |
 | **G** | 给我一个链接，把口播转成文字稿 | 平台字幕优先，没字幕才只取音轨转写并给摘要 | `douyin-download` 技能（需本机 Python） |
-| **H** | 给我出一份最近报告 | 近 7 天的作品、评论、搜索和同行选题汇成一页复盘，**出 5 套版式给你挑** | `CLI video list` + `CLI history comment` + `CLI history search` + `CLI search all` 汇总 |
+| **H** | 给我出一份最近报告 | 近 7 天的作品、评论、搜索和同行选题汇成一页复盘，**出 6 套版式给你挑** | `CLI video list` + `CLI history comment` + `CLI history search` + `CLI search all` 汇总 |
 
 六条配套规矩：
 
@@ -115,10 +115,15 @@ Test-Path "$env:LOCALAPPDATA\douyin-open-cli\bin\douyin-open-cli.exe"  # 默认�
 3. **选项之外的需求照常接。** 这 8 条是入口，不是白名单；用户说别的，按「能查什么、不能查什么」那张表判断。
 4. **G 项先查 Python。** 跑一句 `python --version`；缺了就明说「转写要用本机 Python，现在没装上」，给出 <https://www.python.org/downloads/>，Windows 必须勾 `Add python.exe to PATH`；装完回一句话就继续，不用重装技能。
 5. **H 项报数带口径。** 每类数字都注明是哪个命令取的、时间窗是哪段；取不到就写「接口未返回」，不要估算。
-6. **H 项出 5 套版式，直接出图。** 取完数后把同一份数字套 5 套版式（大字报 / 三栏卡片 / 深色数据墙 / 时间轴 / 极简白），各截一张 PNG 让用户挑，挑完再定稿。
+6. **H 项出 6 套版式，直接出图。** 取完数后把同一份数字套 6 套版式（大字报 / 三栏卡片 / 深色数据墙 / 时间轴 / 极简白 / 动漫风），各截一张 PNG 让用户挑，挑完再定稿。
+   - **动漫风用纯 CSS 画**：描边字（`-webkit-text-stroke`）、速度线（重复线性渐变）、网点（radial-gradient）、对话气泡、赛璐璐色块。不为此调文生图——用户要的是版式，不是重画一张。
    - **图里的字必须由程序写进 HTML，不许交给文生图。** 文生图会画错中文、会编数字，等于把「数字只从工具返回值里取」拆掉；文生图最多画无字的封面底图。
    - 截图命令（本机实测可用，中文不乱码）：`chrome --headless --disable-gpu --screenshot=out.png --window-size=900,1200 --hide-scrollbars file.html`
+   - **输出路径别带空格**：`--screenshot=C:\Users\..\DS Bot\..\out.png` 会静默不生成（退出码还是 0）。先 `cd` 到 HTML 所在目录，用相对文件名 `--screenshot=out.png`。
    - Chrome 不在默认路径时先 `Get-Command chrome` 摸一下；找不到就问用户装没装 Chrome，别默默退回只给 HTML。
+   - **截图不通就改走 Pillow 直绘。** 有 Python 3 + Pillow + 系统中文字体就能出图：先 `python -c "import PIL;print(PIL.__version__)"` 探一下。字体用 `ImageFont.truetype(r"C:\Windows\Fonts\msyhbd.ttc", size)`，其次 `msyh.ttc` / `simhei.ttf`。**排每个元素前先用 `textbbox()` 量出宽高再定位，别写死 y**——否则改字号就撞行、字长了就被切。投影字＝先画偏移深色再画本色；爆炸气泡用 `ImageDraw.polygon` 按极坐标算尖角；圆角块用 `rounded_rectangle`。含中文的脚本存 UTF-8，命令行不要带中文参数（代码页 936 会啃字）。
+   - **文生图只做无字底图**：出图 → 程序叠中文与真实数字 → 底部深色信息条注明「底图：某模型生成 · 文字与版式：程序绘制」。模型自带的水印（千问右下角那个半透明「AI生成」）用信息条盖住并在条内写明来源，不要修图抹掉。
+   - **prompt 要点名风格**：只说「做张海报」会得到扁平商务插画（工位、图表图标、没有人）；要漫画感必须写「日系漫画、赛璐璐上色、粗黑描边、表情夸张」，并加一句「画面里不要出现任何文字、字母、数字」。
 
 ## 标准流程
 

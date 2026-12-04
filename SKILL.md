@@ -86,7 +86,7 @@ description_zh: "通过已挂载的 `douyin` MCP 连接器调用抖音开放平�
 | **E** | 看你最近刷过什么、搜过什么 | 观看历史 + 搜索历史，反推你的兴趣与卡点 | `history video` / `history search` |
 | **F** | 看你的账号资料和 AI 分身 | 主页数据、分身开通了哪些场景 | `user profile` / `avatar biz list` |
 | **G** | 给我一个链接，把口播转成文字稿 | 平台字幕优先，没字幕才只取音轨转写并给摘要 | `douyin-download` 技能（需本机 Python） |
-| **H** | 给我出一份最近报告 | 近 7 天的作品、评论、搜索和同行选题汇成一页复盘，**出 5 套版式给你挑** | `video list` + `history comment` + `history search` + `search all` 汇总 |
+| **H** | 给我出一份最近报告 | 近 7 天的作品、评论、搜索和同行选题汇成一页复盘，**出 6 套版式给你挑** | `video list` + `history comment` + `history search` + `search all` 汇总 |
 
 六条配套规矩：
 
@@ -95,10 +95,14 @@ description_zh: "通过已挂载的 `douyin` MCP 连接器调用抖音开放平�
 3. **选项之外的需求照常接。** 这 8 条是入口，不是白名单；用户说别的，按「能查什么、不能查什么」那张表判断。
 4. **G 项先查 Python。** 选 G 时先跑 `python --version`；缺了就在对话里明说「缺的是 Python」，给 <https://www.python.org/downloads/> 并提醒 Windows 必须勾 `Add python.exe to PATH`，装完回一句话继续，**不重装技能**。
 5. **H 项报数带口径。** 报告里每类数字注明来源命令与时间窗（近 7 天 / 本次搜索返回 N 条样本），取不到的写「接口未返回」，不估算。
-6. **H 项出 5 套版式，别只丢一坨 HTML。** 先取完数，再把同一份数字套 5 套版式（大字报 / 三栏卡片 / 深色数据墙 / 时间轴 / 极简白）各出一版，让用户挑，挑完再按选中那套定稿。
+6. **H 项出 6 套版式，别只丢一坨 HTML。** 先取完数，再把同一份数字套 6 套版式（大字报 / 三栏卡片 / 深色数据墙 / 时间轴 / 极简白 / 动漫风）各出一版，让用户挑，挑完再按选中那套定稿。
+   - **动漫风同样只用 CSS 画**：描边字（`-webkit-text-stroke`）、速度线（重复线性渐变）、网点（radial-gradient）、对话气泡（圆角 + 小三角）、赛璐璐色块。**不要为此调文生图**——用户要的是版式，不是重新画一张；文生图只允许当无字底图。
    - **图里的字必须是程序写进去的，不许交给文生图。** 文生图会画错中文、会编数字，等于把「数字只从工具返回值里取」拆掉。文生图最多画无字的封面底图。
-   - **宿主有本机 shell（DS Bot / WorkBuddy）**：把数填进 HTML 模板 → 本机 Chrome 无头截图出 PNG（实测 `chrome --headless --disable-gpu --screenshot=out.png --window-size=900,1200 --hide-scrollbars file.html`，中文不乱码），5 套版式 = 5 张 PNG。
-   - **宿主没有 shell（千问办公：agent 在虚拟机里、界面里没有终端）**：只出 5 个 HTML 文件让用户在浏览器里看，并说明「要图片请在主机上的 DS Bot / WorkBuddy 里让我重出一遍」，不要假装能截图。
+   - **宿主有本机 shell（DS Bot / WorkBuddy）**：把数填进 HTML 模板 → 本机 Chrome 无头截图出 PNG（实测 `chrome --headless --disable-gpu --screenshot=out.png --window-size=900,1200 --hide-scrollbars file.html`，中文不乱码），6 套版式 = 6 张 PNG。输出路径别带空格（带空格会静默不生成、退出码仍是 0），先 `cd` 到目录用相对文件名。
+   - **宿主没有 shell（千问办公：agent 在虚拟机里、界面里没有终端）**：只出 6 个 HTML 文件让用户在浏览器里看，并说明「要图片请在主机上的 DS Bot / WorkBuddy 里让我重出一遍」，不要假装能截图。
+    - **Chrome 截不出来时，改用 Pillow 直接画。** 有 Python 3 + Pillow + 系统中文字体就能出图，不必跟截图通道死磕：先跑 `python -c "import PIL;print(PIL.__version__)"`，有版本号即可。字体优先 `C:\Windows\Fonts\msyhbd.ttc`（微软雅黑粗体），其次 `msyh.ttc`、`simhei.ttf`，用 `ImageFont.truetype(path, size)` 加载。**排版必须先用 `textbbox()` / `textlength()` 量出实际尺寸再算下一个元素的位置，不要写死 y 坐标**——字号一动就撞行、字一长就被切，这是最容易翻车的地方。标题投影＝同文案先画偏移的深色再画本色；爆炸气泡用 `ImageDraw.polygon` 按极坐标算尖角；圆角块用 `rounded_rectangle`。含中文的脚本存 UTF-8，命令行别带中文参数（PowerShell 5.1 代码页 936 会啃字）。
+    - **文生图底图的处理顺序**：让模型只画无字插画 → 用程序把中文与真实数字叠上去 → 底部留一条深色信息条，写清「底图：某模型生成 · 文字与版式：程序绘制」。千问这类宿主出的图右下角常带半透明「AI生成」水印，**用信息条盖住并在条内注明来源，不要用修图抹掉**。
+    - **prompt 里点名风格才有用。** 只说「做张海报」会拿到扁平商务插画（工位、图表图标、没有人）。要漫画感就写「日系漫画、赛璐璐上色、粗黑描边、人物表情夸张」，并加一句「画面里不要出现任何文字、字母、数字」，把写字这一步留给程序。
 
 参数别凭印象拼，尤其这三个（实测踩过）：
 
