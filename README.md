@@ -1,4 +1,4 @@
-# 抖音百宝箱 · douyin-workbench
+# 抖音AI工具箱 · douyin-workbench
 
 > 把抖音开放平台命令行工具（`douyin-open-cli`）包成一个 Agent Skill。
 > 三个宿主实测可跑：**DS Bot**、**千问办公**、**WorkBuddy**。一份技能，三种接法。
