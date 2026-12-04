@@ -126,9 +126,9 @@ douyin-open-cli auth status  # 期望 logged_in: true
 
 另外两条常被问的：**发短视频** 做不到，只覆盖文案与图文（`video publish text` / `upload-image`）；**自己作品的播放和点赞** 取不到——`video list` 返回的 20 条全被 `block_douyin_connector_privacy_video` 过滤（`ItemIds: []`、`AwemeList: []`），这是服务端隐私过滤，换 token 也没用。
 
-## 扫码成功那一刻：它会给你 6 个选项
+## 扫码成功那一刻：它会给你 8 个选项
 
-授权一过，它不会干巴巴问一句「要做什么」，而是按 A–F 列出来让你挑一个：
+授权一过，它不会干巴巴问一句「要做什么」，而是按 A–H 列出来让你挑一个：
 
 | | 选项 | 背后命令 |
 |---|---|---|
@@ -138,8 +138,10 @@ douyin-open-cli auth status  # 期望 logged_in: true
 | **D** | 帮你找选题 | `search all --keyword <词>` |
 | **E** | 看你最近刷过什么、搜过什么 | `history video` / `history search` |
 | **F** | 看你的账号资料和 AI 分身 | `user profile` / `avatar biz list` |
+| **G** | 给我一个链接，把口播转成文字稿 | `douyin-download` 技能（需本机 Python） |
+| **H** | 给我出一份最近报告 | 近 7 天的作品、评论、搜索与同行选题汇成一页复盘 |
 
-只列一次，你挑一个它做那一个。挑 C 但没给链接，它只会回一句「把分享链接或 `aweme_id` 发我」。
+只列一次，你挑一个它做那一个。挑 C 但没给链接，它只会回一句「把分享链接或 `aweme_id` 发我」。挑 G 而本机没装 Python，它会当场告诉你缺什么、给你官网链接，装完回一句话就继续，不用重装技能。
 
 ## 千问办公专属的四个坑
 
