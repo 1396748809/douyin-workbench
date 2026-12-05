@@ -1,0 +1,206 @@
+examples:
+  - id: douyin-review-works
+    title:
+      zh: 看我抖音作品
+      en: Review My Douyin Videos
+      zh-TW: 睇我抖音作品
+      zh-HK: 睇我抖音作品
+      ja: 自分の Douyin 動画を見る
+      pt-BR: Ver meus vídeos do Douyin
+    description:
+      zh: 拉自己已发布的抖音作品和真实互动数据，按点赞排序并给出判断
+      en: Pull my published Douyin videos with real engagement numbers, rank by likes and give a verdict
+      zh-TW: 拉自己已發佈的抖音作品和真實互動數據，按點讚排序並給出判斷
+      zh-HK: 拉自己已發佈嘅抖音作品同真實互動數據，按讚好排序並畀結論
+      ja: 公開済みの Douyin 動画と実際の反応データを取得し、いいね順に並べて評価します
+      pt-BR: Buscar meus vídeos publicados no Douyin com números reais de engajamento, ordenar por curtidas e avaliar
+    prompt:
+      zh: |-
+        用抖音工具箱把我自己最近 20 条作品的数据拉出来（--count 20）。
+        1. 按点赞降序排，列出标题、点赞、评论、分享、收藏、发布时间
+        2. 每个数字都带口径，说明这是「最近 20 条」不是全部作品
+        3. 挑出点赞最高的 1 条和明显低于中位数的那 1 条，各说一句为什么
+        4. 没取到的字段写「未取到」，不要估
+      en: |-
+        Use the Douyin toolbox to pull my latest 20 videos (--count 20).
+        1. Sort by likes descending; list title, likes, comments, shares, collects, publish time
+        2. Label every number's scope: these are the latest 20, not all videos
+        3. Pick the top-liked one and the one clearly below the median, and say why for each
+        4. Write "not retrieved" for missing fields; never estimate
+      zh-TW: |-
+        用抖音工具箱拉我自己最近 20 條作品的數據（--count 20）。
+        1. 按點讚降序，列出標題、點讚、評論、分享、收藏、發佈時間
+        2. 每個數字都帶口徑，說明這是「最近 20 條」不是全部作品
+        3. 挑點讚最高的 1 條和明顯低於中位數的 1 條，各說一句為什麼
+        4. 沒取到的欄位寫「未取到」，不要估
+      zh-HK: |-
+        用抖音工具箱拉我自己最近 20 條作品嘅數據（--count 20）。
+        1. 按讚好降序，列出標題、讚好、評論、分享、收藏、發佈時間
+        2. 每個數字都帶口徑，講明係「最近 20 條」唔係全部作品
+        3. 揀讚好最高嗰 1 條同明顯低過中位數嗰 1 條，各講一句點解
+        4. 未取到嘅欄位寫「未取到」，唔好估
+      ja: |-
+        抖音ツールボックスで自分の直近 20 本の動画データを取得します（--count 20）。
+        1. いいね降順に並べ、タイトル・いいね・コメント・シェア・保存・公開日時を一覧化
+        2. すべての数値に範囲を明記し、「直近 20 本」であって全作品ではないと説明
+        3. いいね最多の 1 本と中央値を大きく下回る 1 本を選び、それぞれ理由を一言
+        4. 取得できなかった項目は「未取得」と書き、推測しない
+      pt-BR: |-
+        Use a caixa de ferramentas do Douyin para buscar meus últimos 20 vídeos (--count 20).
+        1. Ordenar por curtidas decrescente; listar título, curtidas, comentários, compartilhamentos, salvamentos e data
+        2. Informar o escopo de cada número: são os últimos 20, não todos os vídeos
+        3. Escolher o mais curtido e o que está claramente abaixo da mediana e explicar cada um
+        4. Escrever "não obtido" para campos ausentes; nunca estimar
+
+  - id: douyin-favorites
+    title:
+      zh: 看我抖音收藏
+      en: Review My Douyin Favorites
+      zh-TW: 睇我抖音收藏
+      zh-HK: 睇我抖音收藏
+      ja: Douyin の保存済みを見る
+      pt-BR: Ver meus favoritos do Douyin
+    description:
+      zh: 拉自己收藏的抖音作品列表，说清取到几条、是不是取全了
+      en: Pull my Douyin favorites and state exactly how many were retrieved and whether it is complete
+      zh-TW: 拉自己收藏的抖音作品列表，講清取到幾條、係唔係取全
+      zh-HK: 拉自己收藏嘅抖音作品列表，講清攞到幾多條、係唔係攞齊
+      ja: 保存した Douyin 動画の一覧を取得し、何件取れたか・全部かどうかを明示します
+      pt-BR: Buscar meus favoritos do Douyin e dizer quantos foram obtidos e se a lista está completa
+    prompt:
+      zh: |-
+        用抖音工具箱把我自己的收藏拉出来（user favorites --count 20）。
+        1. 先报实际取到几条，并说明接口是否标了「还有更多」
+        2. 列出作者、标题、点赞、视频 id
+        3. 拿不到全部就直说拿不到，不要把 20 条说成「你所有收藏」
+      en: |-
+        Use the Douyin toolbox to pull my own favorites (user favorites --count 20).
+        1. First report how many were actually retrieved and whether the API flags "has more"
+        2. List author, title, likes, video id
+        3. If it is not complete, say so; never call 20 items "all your favorites"
+      zh-TW: |-
+        用抖音工具箱拉我自己嘅收藏（user favorites --count 20）。
+        1. 先報實際取到幾條，並說明介面有無標「還有更多」
+        2. 列出作者、標題、點讚、影片 id
+        3. 拿不到全部就直說，不要把 20 條說成「你所有收藏」
+      zh-HK: |-
+        用抖音工具箱拉我自己嘅收藏（user favorites --count 20）。
+        1. 先報實際攞到幾多條，同埋介面有無標「仲有更多」
+        2. 列出作者、標題、讚好、影片 id
+        3. 攞唔齊就直講，唔好將 20 條講成「你所有收藏」
+      ja: |-
+        抖音ツールボックスで自分の保存済みを取得します（user favorites --count 20）。
+        1. まず実際に取得できた件数と、API が「さらにあり」を示したかを報告
+        2. 投稿者・タイトル・いいね・動画 id を一覧化
+        3. 全部でないならそう明言し、20 件を「全保存」と言わない
+      pt-BR: |-
+        Use a caixa de ferramentas do Douyin para buscar meus favoritos (user favorites --count 20).
+        1. Primeiro informar quantos foram realmente obtidos e se a API sinaliza "há mais"
+        2. Listar autor, título, curtidas, id do vídeo
+        3. Se não estiver completo, dizer isso; nunca chamar 20 itens de "todos os favoritos"
+
+  - id: douyin-video-text
+    title:
+      zh: 看这条视频的文案
+      en: Read a Video's Caption
+      zh-TW: 睇這條影片的文案
+      zh-HK: 睇呢條片嘅文案
+      ja: 動画のキャプションを読む
+      pt-BR: Ler a legenda de um vídeo
+    description:
+      zh: 给一个视频 id 或链接，取出它的文案原文，不改写不概括
+      en: Given a video id or link, extract the original caption text without rewriting or summarizing
+      zh-TW: 給一個影片 id 或連結，取出它的文案原文，不改寫不概括
+      zh-HK: 畀一個影片 id 或者連結，攞出佢嘅文案原文，唔改寫唔概括
+      ja: 動画 id またはリンクから元のキャプション本文を取り出し、書き換えや要約はしません
+      pt-BR: Com um id ou link de vídeo, extrair o texto original da legenda, sem reescrever nem resumir
+    prompt:
+      zh: |-
+        帮我取这条抖音视频的文案：https://www.douyin.com/video/7715109812681411880
+        1. 从链接里取数字 video-id，调 video text --video-id
+        2. 把文案原文原样贴出来，不要改写、不要概括
+        3. 文案里的话题标签单独列一行
+        4. 取不到就说取不到和原因，不要编
+      en: |-
+        Get the caption of this Douyin video: https://www.douyin.com/video/7715109812681411880
+        1. Take the numeric video-id from the link and call video text --video-id
+        2. Paste the original caption verbatim; do not rewrite or summarize
+        3. List the hashtags on a separate line
+        4. If it fails, say why; never invent text
+      zh-TW: |-
+        幫我取這條抖音影片的文案：https://www.douyin.com/video/7715109812681411880
+        1. 從連結取數字 video-id，調 video text --video-id
+        2. 把文案原文原樣貼出，不要改寫、不要概括
+        3. 文案裡的話題標籤單獨列一行
+        4. 取不到就說取不到和原因，不要編
+      zh-HK: |-
+        幫我攞呢條抖音片嘅文案：https://www.douyin.com/video/7715109812681411880
+        1. 喺連結抽數字 video-id，調 video text --video-id
+        2. 將文案原文照貼，唔好改寫、唔好概括
+        3. 文案入面嘅話題標籤另外列一行
+        4. 攞唔到就講攞唔到同原因，唔好作
+      ja: |-
+        この Douyin 動画のキャプションを取得してください：https://www.douyin.com/video/7715109812681411880
+        1. リンクから数値の video-id を取り出し、video text --video-id を呼ぶ
+        2. 元のキャプションをそのまま貼る。書き換えも要約もしない
+        3. ハッシュタグは別行にまとめる
+        4. 失敗したら理由を述べ、本文を捏造しない
+      pt-BR: |-
+        Obtenha a legenda deste vídeo do Douyin: https://www.douyin.com/video/7715109812681411880
+        1. Extrair o video-id numérico do link e chamar video text --video-id
+        2. Colar o texto original na íntegra; não reescrever nem resumir
+        3. Listar as hashtags em uma linha separada
+        4. Se falhar, dizer o motivo; nunca inventar o texto
+
+  - id: douyin-auth
+    title:
+      zh: 扫码授权抖音
+      en: Authorize Douyin by QR Code
+      zh-TW: 掃碼授權抖音
+      zh-HK: 掃碼授權抖音
+      ja: QR コードで Douyin を認可
+      pt-BR: Autorizar o Douyin por QR Code
+    description:
+      zh: 先看授权状态，没授权就把二维码发给用户扫，扫完自动兑换
+      en: Check auth status first; if not authorized, send the QR code to scan and redeem it automatically
+      zh-TW: 先看授權狀態，沒授權就把 QR 碼發給用戶掃，掃完自動兌換
+      zh-HK: 先睇授權狀態，未授權就將 QR 碼畀用戶掃，掃完自動兌換
+      ja: まず認可状態を確認し、未認可なら QR コードを提示して読み取り後に自動で交換します
+      pt-BR: Verificar primeiro o status de autorização; se não houver, enviar o QR Code para leitura e trocar automaticamente
+    prompt:
+      zh: |-
+        帮我授权抖音。
+        1. 先跑 auth status，如果已经登录就直接告诉我，不要重新扫
+        2. 需要扫就把二维码图片发给我，说一句「用抖音 App 扫这个码，扫完回我一声」
+        3. 我回你之后轮询 auth login --complete，成功了再跑一次 auth status 复核
+        4. 不要 logout，不要加 --force，除非我明确说重新授权
+      en: |-
+        Authorize Douyin for me.
+        1. Run auth status first; if already logged in, just tell me, do not rescan
+        2. If a scan is needed, send me the QR image and say "scan with the Douyin app and tell me when done"
+        3. After I reply, poll auth login --complete, then run auth status again to confirm
+        4. Never logout or use --force unless I explicitly ask to re-authorize
+      zh-TW: |-
+        幫我授權抖音。
+        1. 先跑 auth status，如果已經登入就直接告訴我，不要重新掃
+        2. 需要掃就把 QR 碼圖片發給我，說一句「用抖音 App 掃這個碼，掃完回我一聲」
+        3. 我回你之後輪詢 auth login --complete，成功了再跑一次 auth status 複核
+        4. 不要 logout，不要加 --force，除非我明確說重新授權
+      zh-HK: |-
+        幫我授權抖音。
+        1. 先跑 auth status，如果已經登入就直接同我講，唔好重新掃
+        2. 要掃就將 QR 碼圖片畀我，講一句「用抖音 App 掃呢個碼，掃完回我一聲」
+        3. 我回你之後輪詢 auth login --complete，成功再跑一次 auth status 覆核
+        4. 唔好 logout，唔好加 --force，除非我明確話重新授權
+      ja: |-
+        Douyin を認可してください。
+        1. まず auth status を実行し、ログイン済みなら再スキャンせずそのまま伝える
+        2. スキャンが必要なら QR 画像を送り、「Douyin アプリで読み取り、終わったら知らせてください」と一言添える
+        3. 返信後に auth login --complete をポーリングし、成功したら auth status で再確認
+        4. 明示的に再認可を頼まれない限り logout や --force は使わない
+      pt-BR: |-
+        Autorize o Douyin para mim.
+        1. Rodar auth status primeiro; se já estiver logado, apenas avisar, sem novo escaneamento
+        2. Se precisar escanear, enviar a imagem do QR e dizer "escaneie com o app do Douyin e me avise"
+        3. Após minha resposta, consultar auth login --complete e rodar auth status de novo para confirmar
+        4. Nunca fazer logout nem usar --force sem eu pedir explicitamente
