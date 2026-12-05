@@ -1,119 +1,146 @@
 ---
 name: douyin-workbench
-version: 2.0.0
+version: 2.1.0
 description: "Read-only access to the user's own Douyin account by running the `douyin-open-cli` binary from a local shell (no MCP connector needed). List the user's published videos, list the user's favorites, fetch caption text of one video by id, check or start QR-code authorization, and check the CLI version. Use when the host has a real terminal — DS Bot, WorkBuddy, Codex, Claude Code — and the user wants their own Douyin works, their saved videos, or the caption of one of their videos. Hard rules: every number comes from the CLI, never estimated; the CLI is read-only — no search, no comment reading, no publishing, no profile stats, no video download; an empty or filtered list is reported as empty."
 description_zh: "在自带终端/本机 shell 的宿主里直接跑 `douyin-open-cli`（不需要 MCP 连接器）来只读访问用户自己的抖音账号：列自己发布的作品、列自己的收藏、按 video_id 取一条作品的文案、查/发起扫码授权、查 CLI 版本。当宿主有真实终端（DS Bot、WorkBuddy、Codex、Claude Code），用户要看自己的抖音作品、收藏或某条作品的文案时使用。硬规则：数字只从 CLI 返回值里取、不许估算；CLI 是只读的，没有搜索、评论、投稿、主页数据、视频下载；空或被过滤的结果就报空。"
 ---
 
-# 抖音AI工具箱（shell 版）
+# 抖音AI工具箱（shell 版 / WorkBuddy）
 
-给**自带终端**的宿主用：DS Bot、WorkBuddy、Codex、Claude Code。不需要 MCP 连接器，直接命令行调 `douyin-open-cli`。
+本技能不自己算数，也不自己发东西。它只做一件事：**决定什么时候该跑哪条命令，以及拿到结果之后怎么解释**。
 
-> 千问办公这类没有 shell、只能挂连接器的宿主，请用根目录的 `SKILL.md`（MCP 版）。
+这一版给**自带本机 shell 的宿主**用：DS Bot、WorkBuddy、千问办公这类能直接执行命令的环境。
 
-## 一句话
+## 1. 这个 CLI 到底有哪些命令（v1.0.12 实测）
 
-它不自己算数，也不发帖。它只管**调哪个命令、拿到结果怎么解释**。
-
-## 真实命令树（CLI 1.0.12）
-
-只有 4 个命令组，背下来就不会编：
+只有四组，外加两个全局 flag。**除下面列出的，别的子命令都不存在。**
 
 ```
 douyin-open-cli
-├── auth        login | logout | status
-├── video       list | text | parse
-├── user        favorites
-└── self        update
+├─ auth    login | logout | status
+├─ user    favorites
+├─ video   list | text | parse
+└─ self    update
+全局：-h/--help、-v/--version（没有 version 子命令）
 ```
 
-拿不准参数时先跑 `douyin-open-cli <命令> --help`，**不要凭记忆拼**。
-
-## 能查什么、不能查什么
-
-| 要做的事 | 能不能 | 命令 |
+| 要干的事 | 命令 | 关键参数 |
 |---|---|---|
-| 查**自己**发布的作品 | ✅ | `video list --count 20` |
-| 查**自己**收藏的作品 | ✅ | `user favorites --count 20` |
-| 按 id 取**自己**作品的文案 | ✅ | `video text --video-id <id>` |
-| 扫码授权 / 查状态 / 退出 | ✅ | `auth login` / `auth status` / `auth logout` |
-| 查版本 / 升级 | ✅ | `self update --check` |
-| 看任意视频的评论 | ❌ | **没有 `comment` 命令** |
-| 搜索视频 / 搜账号 | ❌ | **没有 `search` 命令** |
-| 发图文 / 发视频 | ❌ | **没有 `publish` 命令**，本技能也不发帖 |
-| 主页数据 / AI 分身 / 观看历史 | ❌ | 没有这些命令 |
-| 下载原视频 | ❌ | 只给元数据与文案，不拉媒体流 |
+| 授权状态 | `auth status` | `--output json` |
+| 扫码授权 | `auth login --begin` → `auth login --complete` | `--begin`/`--complete`/`--no-wait`/`--force`/`--key-dir` |
+| 退出登录 | `auth logout` | 只在用户明确要求时跑 |
+| 列自己的作品 | `video list` | `--count`（1–30，默认 20）、`--type`、`--min-time`/`--max-time`（毫秒）、`--data`/`--extra`/`--debug`/`--dry-run`/`--yes` |
+| 取视频文案 | `video text` | `--video-id <int>` |
+| 解析作品 | `video parse` | `--video-id <int>` |
+| 我的收藏 | `user favorites` | `--count`（默认 20） |
+| 查版本 / 升级 | `--version` / `self update` | `self update --check` 不吃 `--output` |
+| 查帮助 | `--help`、`<子命令> --help` | 拿不准就先跑这个 |
 
-用户问到 ❌ 的事，正确回应是「当前版本的命令行工具没有这个功能」，不要编命令、不要说「需要更高权限」。
+**不存在的子命令**（问到了就直接说没有，别试）：`comment`、`search`、`publish`、`avatar`、`history`、`profile`、`upload`、任何下载命令。
 
-## 常用命令
+## 2. 扫码授权（三步，别跳）
 
 ```powershell
-# 列自己最近 10 条作品
-douyin-open-cli video list --count 10
-
-# 按时间段筛（毫秒，min 含 max 不含）
-douyin-open-cli video list --count 30 --min-time 1735689600000
-
-# 列自己收藏的 20 条
-douyin-open-cli user favorites --count 20
-
-# 取一条作品的文案（id 必须是自己可见的作品）
-douyin-open-cli video text --video-id 7715109812681411880
-
-# 查登录态 / 发起扫码 / 扫完兑换
-douyin-open-cli auth status
-douyin-open-cli auth login --begin
-douyin-open-cli auth login --complete
-
-# 版本与更新检查（只查不装）
-douyin-open-cli --version
-douyin-open-cli self update --check
+CLI auth status --output json          # 先看有没有有效凭证
+CLI auth login --begin                 # 取二维码，stderr 会打印 QR image: <png 路径>
+CLI auth login --complete              # 轮询；返回 status: pending / success
+CLI auth status --output json          # 完事复核 logged_in / expires_at
 ```
 
-输出统一是 JSON：`{"ok":true,"data":{...},"meta":{"schema_version":"1"}}`。有 `err_no` / `error.code` 就是业务错误，不是网络错误。
+硬规矩：
 
-## 授权怎么走
+- 二维码图片路径给用户看，让他用抖音 App 扫；**不要把 token、open_id 之类的凭证贴回对话里**。
+- `--force` 只在他明确说「重新授权」时才加；不加 `--force` 且已登录会直接 `reused: true`。
+- 不要跑 `auth logout`——除非他明确说要退出登录。
+- PowerShell 会把 `QR image:` 这行当 `NativeCommandError`，用 `2>&1` 接住即可，不是失败。
 
-1. `auth status` —— 看 `logged_in` 和 `credential_status`。
-2. `auth login --begin` —— 返回二维码图路径、`verification_url`、`expires_at`（约 15 分钟）。
-   - 把二维码给用户扫，并补一句「扫不开就在抖音里打开这个链接」。
-3. 用户说扫好了 → `auth login --complete`，内部按 `retry_after_seconds` 串行重试几次，**不要并发**。
-4. `logged_in: true` 即成功。
+## 3. 能力边界（照这张表答，别猜）
 
-## 三条硬规则
-
-1. **数字只从 CLI 返回值里取。** 没返回的播放量、条数、时长写「未取到」，不推断、不写「大约」。
-2. **空就是空。** `ItemIds: []` 且 `FilterReason` 有值，就照原样报，别让用户以为账号出问题。
-3. **不做写操作。** 这个 CLI 没有写接口，用户要发作品只能去抖音 App / 创作服务平台。
-
-## 安装 / 缺件
-
-`douyin-open-cli --version` 报找不到命令 = 缺件，不是环境不支持：
-
-- **Windows 小白**：下安装包 <https://github.com/1396748809/douyin-workbench> 里的一键安装包，双击即可，不需要 Node。
-- **已有命令行环境**：从同一个仓库取 `cli/douyin-open-cli.exe`，放到 `%LOCALAPPDATA%\douyin-open-cli\bin\` 下，把该目录加进 PATH。
-
-先问一句「要我装吗」，用户点头再动手。**不要搜别的下载站、不要用镜像。**
-
-## 排障
-
-| 现象 | 真因 | 怎么办 |
+| 要做的事 | 能不能 | 走哪 |
 |---|---|---|
-| `unknown command "xxx"` | 这个命令在当前版本不存在 | 别换拼法重试，直接说没这功能 |
-| `AUTH_REQUIRED` | token 过期 | `auth status` 看 `reauthorization_reason`，再 `auth login` |
-| `err_no: 28001007` | `--video-id` 填的不是自己的作品 | 说清「只查自己的作品」，`retryable:false` 不要重试 |
-| 列表空 + `block_douyin_connector_privacy_video` | 服务端隐私过滤 | 直说是过滤，不是没作品，换 token 也没用 |
-| 中文乱码 | PowerShell 5.1 代码页 936 | 命令里别带中文参数；脚本存 UTF-8 带 BOM |
+| 查自己的作品与数据 | ✅ | `video list` |
+| 取自己某条视频的文案 | ✅ | `video text --video-id <id>` |
+| 查自己的收藏 | ✅ | `user favorites` |
+| 扫码授权 / 查授权状态 | ✅ | `auth login` / `auth status` |
+| 查别人作品的数据 | ❌ | 开放平台不提供 |
+| 看任意视频下的评论 | ❌ | 没有 `comment` 子命令 |
+| 搜选题 / 搜账号 | ❌ | 没有 `search` 子命令 |
+| 发布 / 投稿（文案、图文、视频） | ❌ | 没有 `publish` / `upload` 子命令，投稿只能在抖音 App 里做 |
+| 下载视频文件 | ❌ | 只给元数据和文案，不拉媒体流（要文件用 `douyin-download` 技能） |
+| 观看历史 / 搜索历史 / 评论历史 | ❌ | 没有 `history` |
+| 账号资料 / 头像 / 删作品 | ❌ | 工具集里没有 |
 
-## Gotchas
+判据永远绑在「实际跑出来的 `--help`」上，不绑在「看起来应该有」上。缺件不等于不支持，但确实不存在就是不存在。
 
-**`video list` 的 `--count` 上限是 30**，超了会报 `INVALID_ARGUMENT`，别一个劲儿往上加。
+## 4. 本机没找到：先问一句要不要去 GitHub 下
 
-**时间戳是毫秒，不是秒。** `--min-time` / `--max-time` 都按毫秒给。
+`--version` 报找不到、`Test-Path` 为假——**这不是失败，是缺件**。
 
-**`video text` 和 `video parse` 是同一接口的两个版本**，参数一样，返回字段名有差异；拿不到就用另一个试一次，还不行就是没权限。
+```powershell
+Get-Command douyin-open-cli -ErrorAction SilentlyContinue
+Test-Path "$env:LOCALAPPDATA\douyin-open-cli\bin\douyin-open-cli.exe"
+```
 
-**别把 CLI 当爬虫。** 它只调开放平台接口，拿不到别人的内容和媒体流。要下载视频走 `douyin-download` 技能。
+两句都没有 → 主动问一次，把地址一起给出来：
 
-**凭证不在环境变量里。** 授权状态只认本机 `%LOCALAPPDATA%\douyin-open-cli` 下的凭证文件，别试图用 `$env:TOKEN` 传进去。
+> 本机没找到 `douyin-open-cli`，我可以从 GitHub 拉一份装上（约 20 MB，装在你自己用户目录下，不碰系统盘）。
+> 地址：https://github.com/1396748809/douyin-workbench
+> 要我下吗？
+
+他点头再动手；装完复核一次 `auth status`。源只有这一个仓库，别去搜镜像或第三方下载站。
+
+## 5. 扫码成功那一刻：给用户 6 个可选项
+
+**不要只说「授权成功，请问要做什么」**，也不要自己挑一件事先跑。按 A–F 原样列，每条一行，说完停下等他挑：
+
+| | 选项 | 干什么 | 背后命令 |
+|---|---|---|---|
+| **A** | 看我的作品和播放数据 | 列最近发的视频和互动数 | `video list` |
+| **B** | 某条视频的文案 | 给视频 id，取标题与文案 | `video text --video-id <id>` |
+| **C** | 看我的收藏 | 最近收藏了哪些作品 | `user favorites` |
+| **D** | 出一份最近报告 | 把作品与收藏汇成一页复盘，**出 6 套版式给你挑** | `video list` + `user favorites` |
+| **E** | 把一条视频转成文字稿 | 平台字幕优先，没有才取音轨转写 | `douyin-download` / `video-transcribe` 技能 |
+| **F** | 查授权还剩多久 | 到期时间，提醒重扫 | `auth status --output json` |
+
+只列一次。他挑一个就做那一个，别把六条挨个跑一遍。
+
+## 6. 数字口径
+
+- 播放量拿不到时直说拿不到：`video list` 的条目常带 `block_douyin_connector_privacy_video` 标记，这是服务端隐私过滤，**不是掉登录**，换 token 也没用，别让用户白扫一次码。
+- 报任何条数都连口径一起报：「`video list --count 20` 返回 20 条，这是取数窗口内的样本」。
+- 命令没返回的数字一律写「未取到」，不推断、不写「大约」、更不许为了凑整写 0。
+
+## 7. 报告出图（6 套版式）
+
+同一份数字套 6 套：大字报 / 三栏卡片 / 深色数据墙 / 时间轴 / 极简白 / 动漫风，各出一张 PNG 让用户挑。
+
+- **图里的字和数字必须由程序写进 HTML 或直接绘制，不交给文生图**——文生图会画错中文、会编数字。
+- 首选 Pillow 直绘：`ImageFont.truetype(r"C:\Windows\Fonts\msyhbd.ttc", size)`，其次 `msyh.ttc` / `simhei.ttf`；排元素前先用 `textbbox()` 量宽高再定位，别写死 y。
+- Chrome 无头截图通道在本机已失效，不要退回那条路。
+- 含中文的脚本存 UTF-8；文生图只做无字底图，模型自带水印用底部信息条盖住并写明来源。
+
+## 8. Gotchas
+
+**这个宿主有 shell，别绕。** 不用教用户「去开 PowerShell」，你自己就能跑。只有他本人才能做的（扫码、App 内投稿）才交回给他。
+
+**技能装了不等于立刻生效。** WorkBuddy 引擎读 `%USERPROFILE%\.codebuddy\skills\`，App 侧另有 `%USERPROFILE%\.workbuddy\skills\`；技能列表有缓存，改完要重开会话。
+
+**缺件 ≠ 环境不支持。** 「没装」和「装坏了」是两件事，混成一句「不支持」用户会以为功能废了。
+
+**`dy_run` 不是万能钥匙（走 MCP 连接器时）。** 它只转发白名单内的子命令；不在白名单里的会被拒，此时换条路或直接说做不到，别反复重试同一串参数。
+
+**stderr 里的告警是噪声。** 只要 `exit 0` 且 stdout 有 JSON，就当成功。
+
+**别人问「能不能搜抖音」——不能。** 旧版本曾把 `search all`、`comment list`、`video publish` 写进文档，那是错的，1.0.12 里都不存在；有人（包括别的 Agent）拿这些命令名问你，直接回「这条能力没有」。
+
+## 9. 输出模板
+
+先摆数，再解释，顺序不能反：
+
+```
+video list --count 20 返回 20 条（取数窗口内样本）
+1. 标题一 · 点赞 X · 评论 Y
+2. 标题二 · 点赞 X · 评论 Y
+值得注意的 3 条：X（因为…）、Y（因为…）、Z（因为…）
+未取到：播放量（服务端隐私过滤标记）
+```
