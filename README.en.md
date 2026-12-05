@@ -1,208 +1,116 @@
 # douyin-workbench · Douyin AI Toolbox
 
-> An Agent Skill that wraps the Douyin (TikTok China) open-platform CLI, `douyin-open-cli`.
-> Tested on three hosts: **DS Bot**, **Qwen Work (千问办公)**, and **WorkBuddy**. One skill, three ways to wire it up.
-
-Once installed you can ask in plain language what you published, what you saved, and what the caption of a given video is.
-
-This is not another "AI writes your captions" shell. It owns **where the numbers come from**: every count and title is read out of the CLI's return value, never estimated by the model. If the API does not return it, the answer says so.
+An Agent Skill for the Douyin open-platform CLI: check authorization, scan a login QR code, query your own published videos or favourites, and request video text. Report only the fields actually returned.
 
 > 中文版：[README.md](README.md)
 
-## Windows one-click installer (for machines without Node or Python)
+## Windows beginners: download, install, authorize
 
-**No Node, no Python, no command-line experience needed.** The zip carries its own CLI and MCP server; one double-click does the install.
+Get the package from ① the `抖音AI工具箱-安装包.zip` you received, ② [this GitHub repository](https://github.com/1396748809/douyin-workbench), or ③ [Quark Drive](https://pan.quark.cn/s/77e135376cf2). Drive copies may lag; check the enclosed instructions, currently version 2.1.1. The older `抖音AI工具箱-skill.zip` is a different skill archive, not this installer.
 
-| Step | What to do |
-|---|---|
-| 1 | Download [抖音AI工具箱-安装包.zip](https://github.com/1396748809/douyin-workbench/raw/main/%E6%8A%96%E9%9F%B3AI%E5%B7%A5%E5%85%B7%E7%AE%B1-%E5%AE%89%E8%A3%85%E5%8C%85.zip) (~10 MB) and unzip it anywhere |
-| 2 | Double-click `一键安装.bat` and wait a dozen seconds for "装完了" |
-| 3 | Fully quit Qwen Work (from the tray) and reopen it |
-| 4 | Say "请调用 dy_auth，action 填 begin" and scan the QR code it returns |
+1. [Download the Windows installer zip](https://raw.githubusercontent.com/1396748809/douyin-workbench/main/%E6%8A%96%E9%9F%B3AI%E5%B7%A5%E5%85%B7%E7%AE%B1-%E5%AE%89%E8%A3%85%E5%8C%85.zip) and extract the whole archive.
+2. Double-click `一键安装.bat`. Windows 10/11 includes the PowerShell needed by the installer. No administrator account, Node or Python is required.
+3. Fully quit Qwen Work from the tray, reopen it and create a new task. Check that `douyin-ai-toolbox` is enabled under expert suites.
+4. Paste this complete request into Qwen Work. Approve its operation prompts; scan with the Douyin phone app when needed.
 
-It installs to `%LOCALAPPDATA%\douyin-ai-toolbox` (program) and `%LOCALAPPDATA%\douyin-open-cli` (CLI). Delete those two folders to uninstall.
+```text
+Use douyin-ai-toolbox to check my Douyin authorization and query my latest five videos.
+In the built-in Bash tool for this computer, first run this exact full path:
+"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" auth status --output json
+If logged in, query directly. Otherwise run auth login --begin --output json using
+that same executable, open the returned qr_image_path PNG for me to scan, wait for
+my confirmation, then run auth login --complete --output json and recheck status.
+Query with:
+"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" video list --count 5 --output json
+Keep the quotes and $LOCALAPPDATA. Return the exit code and raw output verbatim.
+Do not infer that the CLI is uninstalled from command-not-found, which or npm.
+If sandbox access is denied, use the host execution confirmation provided by Qwen.
+Only request reinstallation after checking that the full-path file is actually missing.
+```
 
-Inside the zip: `install.ps1` (installer — merges `mcp.json`, backs up a broken config, self-checks afterwards), `一键安装.bat` (the double-click entry), `cli\douyin-open-cli.exe`, `mcp\server.ps1` (the MCP server, written in PowerShell, 7 tools), and `使用说明.txt`.
+An existing valid login needs no new scan. Old tasks may retain an old skill snapshot, so start a new task after an update.
 
-## Three ways to get it
+## Fix in 2.1.1: full paths, not PATH assumptions
 
-① the **one-click zip** in this repo (above, for Windows beginners);
-② search GitHub for `抖音AI工具箱` or `douyin-workbench` — the repo is <https://github.com/1396748809/douyin-workbench>;
-③ the same package on Quark Drive: <https://pan.quark.cn/s/77e135376cf2> (inside the "千问办公资料包" folder).
+The installer puts the standalone exe at `%LOCALAPPDATA%\douyin-open-cli\bin\douyin-open-cli.exe`. It does not add it to PATH. A bare `douyin-open-cli` command can therefore exit 127 even when the binary is installed and working. npm is unrelated.
 
-All three are the same package. If `douyin-open-cli` is missing, it asks once whether to install it instead of failing outright.
+Real Qwen tool records from 2026-12-05 show a bare authorization query failing, then succeeding after Qwen retried the full path. A later bare video query failed again. Invoking the same bundled Bash directly confirmed that full-path version, authorization and video queries exit 0. That verifies executable access through this Bash; a post-fix video query from a fresh Qwen task still needs its own actual tool record.
 
-## What it can do (per the real CLI 1.0.12 command tree)
+Bash, including Qwen's built-in tool:
 
-The CLI has exactly four command groups: `auth`, `video`, `user`, `self`. Stick to this table:
+```bash
+"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" -v
+"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" video list --count 5 --output json
+```
 
-| Task | Works? | Command |
-|---|---|---|
-| List **your own** published videos | ✅ | `video list --count 20` |
-| List **your own** saved/favourited videos | ✅ | `user favorites --count 20` |
-| Get the caption of **your own** video by id | ✅ | `video text --video-id <id>` |
-| QR login / check login state / log out | ✅ | `auth login` / `auth status` / `auth logout` |
-| Check version / check for update | ✅ | `--version` / `self update --check` |
-| Read comments on any video | ❌ | this version has **no `comment` command** |
-| Search videos / accounts / topics | ❌ | this version has **no `search` command** |
-| Publish a post or video | ❌ | this version has **no `publish` command**, and this skill never posts |
-| Profile stats / AI persona / watch history | ❌ | no such commands |
-| Download the original video | ❌ | metadata and captions only, no media stream |
-| Delete a video | ❌ | no |
-
-Earlier versions of this README advertised "read comments on any video", "search topics" and "publish posts". Those were assumed to exist and turned out not to. All of it was removed in 2.0.0. Use the `douyin-download` skill if you want to save a video.
-
-One more thing people always ask: **stats on your own videos are usually unavailable** — `video list` returns `ItemIds: []`, `AwemeList: []` with `FilterReason: block_douyin_connector_privacy_video` on many accounts. That is server-side privacy filtering; a new token or a fresh QR scan does not change it. The favourites list usually returns real data.
-
-## Three hosts, one skill
-
-The only differences are **which directory the skill goes in** and **how the CLI is invoked**.
-
-| Host | Skill directory | How it calls the CLI | Verified |
-|---|---|---|---|
-| **DS Bot** | `<workspace>/skills/douyin-workbench/` | local shell runs `douyin-open-cli` directly | ✅ |
-| **Qwen Work (千问办公)** | `%USERPROFILE%\.qwenworkcn\v2\1\identities\<identity-id>\skills\douyin-workbench\` | MCP stdio connector (server name must not contain a dot) | ✅ installer writes the config |
-| **WorkBuddy** | `%USERPROFILE%\.codebuddy\skills\douyin-workbench\` | ships its own shell, runs the CLI directly | ✅ tested 2026-12-04 |
-
-Two SKILL.md files:
-
-- [`SKILL.md`](SKILL.md) — **MCP version**, uses the 7 `dy_*` tools, for hosts that connect through a connector (Qwen Work and friends).
-- [`workbuddy/SKILL.md`](workbuddy/SKILL.md) — **shell version**, calls the CLI on the command line, for hosts with their own terminal/shell.
-
-The failure modes are distinctive. Put the MCP version on a host with no connector and it will keep saying "that tool does not exist". Put the shell version on a host with no terminal and it will ask you to "run this in a terminal yourself".
-
-## The 7 MCP tools
-
-Connector name `douyin`; `mcp/server.ps1` exposes 7 tools (PowerShell 5.1, shipped with Win10/11, no Node needed):
-
-| Tool | What it does | Backing command |
-|---|---|---|
-| `dy_help` | show the command tree, or the real parameters of one subcommand | `help ...` |
-| `dy_run` | escape hatch — argv is passed to the CLI verbatim | anything |
-| `dy_auth` | `status` / `begin` / `complete` / `logout` | `auth ...` |
-| `dy_works` | list your own published videos | `video list` |
-| `dy_text` | get the caption of one video by video_id | `video text` / `video parse` |
-| `dy_favorites` | list your own saved videos | `user favorites` |
-| `dy_self` | current version / is there a newer one (check only, never installs) | `--version` / `self update --check` |
-
-`mcp/server.mjs` is the old Node version (5 tools, including two that were assumed to exist: `dy_search` and `dy_publish`). **It is deprecated** and kept only for old configs; every new install uses `server.ps1`.
-
-## The moment the QR scan succeeds: six options
-
-Once authorised it does not just ask "what next" — it offers a menu:
-
-| | Option | Tools behind it |
-|---|---|---|
-| **A** | Your recent videos | `dy_works` |
-| **B** | What you saved | `dy_favorites` |
-| **C** | The caption of one video | `dy_text` |
-| **D** | A recent report | `dy_works` + `dy_favorites`, 6 layouts to pick from |
-| **E** | Version / is there a newer one | `dy_self` |
-| **F** | Log out or switch account | `dy_auth logout` |
-
-Shown once; you pick one and it does that one. Pick C without an id and it replies "send me the video_id (digits only — pick A first if you need the list)".
-
-For D it fetches the real numbers first, then pours the same numbers into 6 layouts (big-type poster / three-column cards / dark data wall / timeline / minimal white / anime). **The Chinese text and numbers are written into HTML by the program and then rasterised, never handed to a text-to-image model** — image models misspell Chinese and invent numbers. Hosts with a local shell (DS Bot / WorkBuddy) get 6 PNGs; Qwen Work has no terminal, so it gets 6 HTML files.
-
-## Four traps specific to Qwen Work
-
-1. **No connector in the UI ≠ wrong config.** The config is read once at client start, with no hot reload. Restart after editing.
-2. **The server name must not contain a dot.** Use `douyin`, never `douyin.cli` — a dot is treated as a path separator and rejected outright.
-3. **The agent runs in a VM, MCP runs on the host.** They talk over a vsock relay, so "config is right but calls fail" and "config is wrong" look identical: both time out.
-4. **There is no terminal in that environment.** Never tell the user to "just run `douyin-open-cli ...`" — there is no shell inside the client. Either call the tool yourself or ask them to open PowerShell on the host.
-
-## Three hard rules
-
-1. **Numbers come only from tool return values.** If it was not returned, say "not retrieved" — no inference, no "about".
-2. **Empty is empty.** Empty lists, filtered results, missing fields are reported as they are; no "probably" or "should be" padding.
-3. **Never promise capabilities that do not exist.** Search, comments, publishing, downloads, profile stats — say no, and say why (this CLI version has no such command).
-
-## WorkBuddy field notes (2026-12-04)
-
-Host: WorkBuddy 5.12.3 (Electron 37.10.3 / node 22.21.1). Internally it runs `codebuddy-lite-wb.mjs`, the same engine as the global `codebuddy` v2.184.0.
-
-After dropping the skill into `~/.codebuddy/skills/douyin-workbench` it was discovered automatically. Command and return:
+Windows PowerShell:
 
 ```powershell
-douyin-open-cli.exe user favorites --count 5
+$exe = Join-Path $env:LOCALAPPDATA 'douyin-open-cli\bin\douyin-open-cli.exe'
+if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'CLI_FILE_NOT_FOUND' }
+& $exe -v
+& $exe auth status --output json
+& $exe video list --count 5 --output json
 ```
 
-Real favourite data came back (`ItemIds` populated, with titles and authors). In the same session `video list --count 5` returned `ItemIds: []`, `FilterReason: block_douyin_connector_privacy_video` — same machine, same token, one endpoint works and one is filtered. That is per-account/per-endpoint filtering on the server, not a configuration problem.
+`$LOCALAPPDATA` is Bash syntax; `$env:LOCALAPPDATA` is PowerShell syntax; `%LOCALAPPDATA%` is cmd syntax. A new tool call may start a new process, so do not assume a previous call's variables survive. No system PATH change is needed.
 
-**Three traps, learned the hard way:**
+## Two separate acceptance checks
 
-1. **The app can have zero windows.** All processes are running (main + gpu + network + renderer + crashpad + a `--stdio` daemon) but `MainWindowHandle=0` — no top-level window at all. The GUI is unusable then; go through the CLI.
-2. **The app's login state is not shared with its bundled CLI.** Running its own `cli\bin\codebuddy` fails with `Error: Cannot find module '../dist/codebuddy'`; the sibling `dist\codebuddy-lite-wb.mjs` starts but reports `Authentication required`, and setting `WORKBUDDY_CONFIG_DIR` / `CODEBUDDY_CONFIG_DIR` does not help.
-3. **The right entry point is the global `codebuddy`.** An already-authenticated global CLI works headless:
+**Execution succeeded:** the real executable ran and returned JSON plus an exit code.
 
-```powershell
-codebuddy -p "只回四个字：通道正常" --output-format text
-# → 通道正常   exit=0
-```
+**Video data was retrieved:** inspect the actual video list, sometimes nested at `data.data`. Neither exit 0, `ok:true`, nor `err_no:0` proves that a video was returned. `--count 5` is a request limit.
 
-## Relationship to [huashu-douyin-kit](https://github.com/alchaincyf/huashu-douyin-kit)
+The regression query requested five videos and returned `AwemeList:[]`, `ItemIds:[]`, plus five entries in `FilterReason`, all `block_douyin_connector_privacy_video`. This means five filtering records and zero usable videos, not five video details. Report "not retrieved"; do not invent titles or stats or recommend reinstalling to fix server-side filtering. Preserve an explicitly returned, unfiltered numeric zero as zero.
 
-Same CLI, different host environments. That one runs in Claude Code / Codex / Kimi Code with no connector in between; this one additionally verifies Qwen Work (an extra MCP connector plus a VM vsock relay) and WorkBuddy (its own shell).
+## Actual command tree (CLI 1.0.12)
 
-Coverage differs too: that kit is eight small plays (mirror-check, today's Douyin, etc.); this one is "your own account data plus a channel a beginner can install by double-clicking" — with the emphasis on **machines that have no Node or Python**.
+Four command groups: `auth`, `user`, `video`, `self`. The following are arguments to the full-path executable above.
 
-## Install in three steps
+| Task | Arguments | Limits |
+|---|---|---|
+| Authorization status | `auth status --output json` | status does not guarantee business data access |
+| QR authorization | `auth login --begin --output json`, then `auth login --complete --output json` | no logout or force unless explicitly requested |
+| Your published videos | `video list --count 5 --output json` | count 1–30; privacy filtering may return empty |
+| Your favourites | `user favorites --count 5 --output json` | report only actual returned entries |
+| Video text | `video text --video-id <id> --output json` | passing an id does not guarantee access |
+| Parse video text | `video parse --video-id <id> --output json` | inspect the actual API response |
+| Version / update check | `-v` / `self update --check` | the update check rejects `--output` |
 
-### 1. Install the CLI
+There are no commands for search, comments, publishing, profile stats, watch history or original-media downloads in this version. Historical names in other skills or the deprecated Node server are not evidence of a working capability.
 
-- **Windows beginner**: use the one-click zip above and double-click it.
-- **Already have a command line**: put `cli/douyin-open-cli.exe` into `%LOCALAPPDATA%\douyin-open-cli\bin\` and add that directory to PATH.
+## Host installation locations
 
-Then verify:
+| Host | Skill location | Execution |
+|---|---|---|
+| Qwen Work | `%USERPROFILE%\.qwenworkcn\plugins-custom\douyin-ai-toolbox\skills\douyin-ai-toolbox\SKILL.md` | installed as an expert suite; built-in Bash uses the full path |
+| DS Bot | the configured Agent skill directory, e.g. `%USERPROFILE%\.agents\skills\douyin-workbench\` | local command tools, with the appropriate Shell syntax |
+| WorkBuddy | `%USERPROFILE%\.codebuddy\skills\douyin-workbench\` | local Shell, full-path executable |
 
-```powershell
-douyin-open-cli --version    # expect 1.0.12 or newer
-douyin-open-cli auth status  # expect logged_in: true
-```
+[SKILL.md](SKILL.md) contains the route; [qwen/SKILL.md](qwen/SKILL.md) is the installer version; [workbuddy/SKILL.md](workbuddy/SKILL.md) is the Shell version. Repository skills retain bilingual metadata; the Qwen distribution uses only name and description in frontmatter.
 
-### 2. Wire it to your host
+## Optional connector
 
-**Hosts with their own shell (DS Bot / WorkBuddy)**: nothing extra to configure — drop the shell `SKILL.md` into the skill directory.
+The direct command route needs no connector. For existing installations the installer still merges the `douyin` entry and ships `mcp/server.ps1`. By default it edits only Qwen Work's connector config, not other products.
 
-**Qwen Work**: the installer writes `%USERPROFILE%\.qwenworkcn\mcp.json` for you. By hand it looks like this (note `server.ps1`, not `server.mjs`):
+The PowerShell server implements seven tools: `dy_help`, `dy_run`, `dy_auth`, `dy_works`, `dy_text`, `dy_favorites`, `dy_self`. Call them only if the current session actually exposes them. A successful installer self-check does not prove that Qwen loaded the tools. Use the full-path command route when they are absent.
 
-```json
-{
-  "mcpServers": {
-    "douyin": {
-      "command": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-               "-File", "C:\\Users\\<you>\\AppData\\Local\\douyin-ai-toolbox\\mcp\\server.ps1"]
-    }
-  }
-}
-```
+`mcp/server.mjs` is deprecated and kept for legacy configurations. It contains assumed `dy_search` / `dy_publish` tools; do not use those as feature promises. See [installation and troubleshooting](references/install.md).
 
-Two hard constraints:
+## Reports and other skills
 
-- **The server name must not contain a dot** — use `douyin`, not `douyin.cli`.
-- **The config is read once at client start** — restart Qwen Work after editing.
+After authorization, offer recent videos, a video's text, favourites, authorization status or a report, and wait for a choice. Reports use returned data only; a filtered list cannot produce a report with invented numbers. With usable data, the same figures can be shown in six layouts: big type, three-column cards, dark data wall, timeline, minimal white or anime.
 
-### 3. Drop the skill in
+Programs render Chinese text and numbers into HTML or images; text-to-image models must not supply the figures. Video downloads and speech transcription belong to separate skills and their dependencies are not included in this installer.
 
-Put the matching `SKILL.md` into the directory from the table above. Refreshing the skill page in Qwen Work picks it up (installed count +1). The "+ 添加 → 上传技能" route in the UI works too.
+WorkBuddy's App and bundled CLI do not necessarily share login state. Earlier local verification used an already-authenticated global `codebuddy` v2.184.0. A running process alone does not prove it has a usable GUI window.
 
-For a nicer card in every language, also drop a `.skill-metadata.yaml` next to it — display names, descriptions and example prompts in six languages (zh / en / zh-TW / zh-HK / ja / pt-BR). Structure and generation are documented in [qwen/README.md](qwen/README.md).
+## Relation to huashu-douyin-kit
 
-## Layout
+[huashu-douyin-kit](https://github.com/alchaincyf/huashu-douyin-kit) uses the same CLI. This repository focuses on Windows beginner installation, Qwen's command channel, and checking actual returned data. Another repository's command examples do not replace the installed binary's version and help output.
 
-```
-SKILL.md                    # MCP version (hosts that go through a connector, e.g. Qwen Work)
-workbuddy/SKILL.md          # shell version (DS Bot / WorkBuddy, hosts with their own shell)
-mcp/server.ps1              # PowerShell MCP server (7 tools, current)
-mcp/server.mjs              # Node MCP server (5 tools, deprecated, old configs only)
-mcp/README.md               # how to mount the server and self-test it
-qwen/README.md              # Qwen Work six-language display config (optional)
-references/install.md       # full three-step install + troubleshooting order
-抖音AI工具箱-安装包.zip       # Windows one-click installer (CLI + server.ps1 + installer)
-LICENSE                     # MIT
-```
+## Privacy and licensing
 
-## License
+The CLI communicates with Douyin's official service and manages credentials locally. The installer includes no personal login state. Query output sent through an AI host enters that AI conversation; never read or display credential files, tokens or cookies.
 
-MIT. Fork it, sell it, redistribute it.
+The skills and scripts authored here use the [MIT license](LICENSE). The bundled official Douyin CLI is a third-party binary subject to its own upstream terms; this repository's MIT license does not replace those terms.

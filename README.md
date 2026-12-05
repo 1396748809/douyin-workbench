@@ -1,195 +1,119 @@
 # 抖音AI工具箱 · douyin-workbench
 
-> 把抖音开放平台命令行工具（`douyin-open-cli`）包成一个 Agent Skill。
-> 三个宿主实测可跑：**DS Bot**、**千问办公**、**WorkBuddy**。一份技能，三种接法。
-
-装上以后用人话就能让它扫码授权、列你自己的作品与数据、取一条视频的文案、查你的收藏。
-
-这不是又一个「AI 帮你写文案」的壳。它管的是**数字从哪来**：所有条数、点赞、播放量只从 CLI 的返回值里取，模型不许估；CLI 没返回的就写「未取到」。
+把抖音开放平台的 `douyin-open-cli` 包成 Agent Skill：查授权、扫码、查自己的作品和收藏、取作品文本。数字来自实际返回，空列表和隐私过滤如实报告。
 
 > English: [README.en.md](README.en.md)
 
-> **一句话找我**：①直接拿我发的 `抖音AI工具箱-skill.zip`——**不用解压**，整个包丢给 Agent 就能装；②或在 GitHub 搜 `抖音AI工具箱` 或 `douyin-workbench`，仓库就是 https://github.com/1396748809/douyin-workbench ；③或从夸克网盘拿同一个包：https://pan.quark.cn/s/77e135376cf2 （在「千问办公资料包」里，点下载拿到的是 zip 本身）。三条路是同一个包；本机缺 `douyin-open-cli` 时它会先问你一句要不要从同一个仓库拉一份。
+📦 获取顺序：①你收到的 `抖音AI工具箱-安装包.zip`；②[GitHub 仓库](https://github.com/1396748809/douyin-workbench)；③[夸克网盘](https://pan.quark.cn/s/77e135376cf2)。Windows 安装包需要**解压后双击**；如果你拿到的是旧的 `抖音AI工具箱-skill.zip`，那是另一种技能包，不能当成本安装包。网盘更新可能滞后，请核对包内说明版本；本次为 2.1.1。
 
-## 玩法
+## Windows 小白：从下载到扫码
 
-| 玩法 | 你这样说 | 它做什么 |
+1. [下载抖音AI工具箱-安装包.zip](https://raw.githubusercontent.com/1396748809/douyin-workbench/main/%E6%8A%96%E9%9F%B3AI%E5%B7%A5%E5%85%B7%E7%AE%B1-%E5%AE%89%E8%A3%85%E5%8C%85.zip)，完整解压到一个文件夹。
+2. 双击 `一键安装.bat`，等待安装结果。不需要管理员权限、Node 或 Python；Windows 10/11 自带的 PowerShell 即可运行安装器。
+3. 从托盘完全退出千问办公，再打开并**新建任务**。在「技能·扩展 → 专家套件」确认 `douyin-ai-toolbox` 已启用。
+4. 把下面一整段复制给千问，出现操作确认时点允许；需要登录时用手机抖音扫码。
+
+```text
+请使用 douyin-ai-toolbox，帮我完成抖音授权并查询最近 5 条作品。
+先在「此电脑」的内置 Bash 中按完整路径执行：
+"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" auth status --output json
+已登录就查；未登录则用同一路径执行 auth login --begin --output json，
+打开本次 qr_image_path 对应的二维码图片给我扫码，等我说扫完后，
+执行同一路径的 auth login --complete --output json 并复核授权。
+查询用：
+"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" video list --count 5 --output json
+请保留双引号和 $LOCALAPPDATA；把查询的退出码和原始输出原样贴出来，不要总结、不要翻译。
+不要因为裸命令或 which 查不到就说没安装，也不要查 npm 包。
+若沙箱不准访问，请按千问的主机执行确认流程请求允许；完整路径确实缺文件才提示重装。
+```
+
+登录有效时直接查，无需重扫。旧任务可能保留旧技能快照；更新后新建任务，不要靠旧对话复述作为验证。
+
+## 这次修复了什么（2.1.1）
+
+🔧 安装包会放好 exe，但不把它加入 PATH。之前只教千问跑裸命令，导致它报 `command not found` 后误判未安装。现固定用当前用户 `LOCALAPPDATA` 下的完整路径，Bash、PowerShell 分开写语法；不要求用户提供 exe，不搜索 npm，不改系统 PATH。
+
+2026-12-05 的真实千问调用记录：裸命令查授权退出 127，自动改用完整路径后成功；另一次裸命令查作品仍退出 127。随后直接调用千问自带的同一份 Bash，完整路径的版本、授权状态和作品查询均退出 0。这证明完整路径可运行 CLI；**修复后千问新任务的作品查询仍需实际调用记录验收**。
+
+## 两层验收
+
+✅ **命令执行成功**：完整路径能运行，产生实际 JSON 和退出码。
+
+**作品数据取到了**：还要看 JSON 内实际作品列表。`--count 5` 是请求上限，不保证返回 5 条；不能只看 `ok:true` 或 `err_no:0`。
+
+本机回归请求 `video list --count 5 --output json`，退出 0，返回 `AwemeList:[]`、`ItemIds:[]`，`FilterReason` 中 5 条均为 `block_douyin_connector_privacy_video`。这是 5 条过滤记录、0 条可用作品，不是 5 条作品详情。业务内容可能位于 `data.data`，解析时按实际结构处理。
+
+📊 遇到空列表、缺字段或隐私过滤就写「未取到」。明确返回且未被过滤的数值 0 仍是 0；不补标题、播放量或点赞数，不把重装或重新扫码当成过滤问题的修复。
+
+## 能做什么
+
+CLI 1.0.12 的命令组只有 `auth`、`user`、`video`、`self`。以下表格是**子命令参数**；调用前缀见下一节。
+
+| 需求 | 子命令 | 限制 |
 |---|---|---|
-| 扫码授权 | 「授权一下抖音」 | 出二维码，你扫，token 落在你自己机器上 |
-| 复盘作品 | 「看看我最近发的作品数据」 | 调 `video list`，有播放/点赞就写，没有的明写「接口未返回」 |
-| 取视频文案 | 「这条视频讲什么」＋链接或 id | `video text --video-id <id>`，原样贴回文案 |
-| 查收藏 | 「我收藏了什么」 | `user favorites --count N` |
-| 出报告 | 「给我出一份最近报告」 | 取完真数，同一份数字套多套版式各出一张供你挑 |
+| 查授权 | `auth status --output json` | 登录状态不代表所有业务字段都可取到 |
+| 扫码 | `auth login --begin --output json` → `auth login --complete --output json` | 已登录可直接复用；不自行 logout 或 force |
+| 自己的作品 | `video list --count 5 --output json` | count 1–30；可能被服务端隐私过滤 |
+| 自己的收藏 | `user favorites --count 5 --output json` | 只报告本次实际返回的条目 |
+| 视频文本 | `video text --video-id <数字id> --output json` | 以接口返回为准，传入 id 不代表保证能取到 |
+| 文本解析 | `video parse --video-id <数字id> --output json` | 同上 |
+| 版本和更新检查 | `-v` / `self update --check` | 后者不接受 `--output` |
 
-**选不了题的**：搜选题、搜账号、看评论区、反查自己的评论记录——1.0.12 里都没有这些子命令，它只会直接告诉你「这条能力没有」，不会编。
+CLI 1.0.12 没有搜索、评论、投稿、账号主页、观看历史、原视频下载功能。`mcp/server.mjs` 中旧的 `dy_search` / `dy_publish` 不可作为能力依据。
 
-## 三个宿主，一份技能
+## 在不同宿主里调用
 
-差别只在两件事：**技能放哪个目录**、**用什么方式调 CLI**。
-
-| 宿主 | 技能目录 | 怎么调 CLI | 实测 |
-|---|---|---|---|
-| **DS Bot** | `<工作区>/skills/douyin-workbench/` | 本机 shell 直接跑 `douyin-open-cli` | ✅ |
-| **千问办公** | `%USERPROFILE%\.qwenworkcn\v2\1\identities\<身份id>\skills\douyin-workbench\` | **首选内置「此电脑」直接执行命令**（不装连接器也能跑）；想挂 MCP stdio 连接器也行（server 名不能带点） | ✅ 2026-12-05 实测「此电脑」通 |
-| **WorkBuddy** | `%USERPROFILE%\.codebuddy\skills\douyin-workbench\` | 自带本机 shell，直接跑 CLI | ✅ 2026-12-04 实测 |
-
-对应两份 SKILL.md：
-
-- 根目录 [`SKILL.md`](SKILL.md)——**MCP 版**，走 `dy_*` 工具，给千问办公这类通过连接器接的宿主。
-- [`workbuddy/SKILL.md`](workbuddy/SKILL.md)——**shell 版**，直接命令行调 CLI，给 WorkBuddy、DS Bot 这类自带终端/shell 的宿主。
-
-内容逻辑一样，只有「怎么调」这一段不同。选错版本的症状很典型：MCP 版装到没挂连接器的宿主里，它会一直说「工具不存在」；shell 版装到没终端的宿主里，它会让你「自己开个终端跑一下」。连接器没被拉起是已知常态，不是配置错——这时让它走宿主自己的命令执行通道即可。
-
-## WorkBuddy 实测记录（2026-12-04）
-
-宿主：WorkBuddy 5.12.3（Electron 37.10.3 / node 22.21.1）。它内部跑的是 `codebuddy-lite-wb.mjs`，与全局 `codebuddy` v2.184.0 同一套引擎。
-
-技能放进 `~/.codebuddy/skills/douyin-workbench` 后自动被发现，执行的命令与返回：
-
-```powershell
-douyin-open-cli.exe auth status --output json
-```
-
-返回 `credential_status:"valid"`、`logged_in:true`、带 `open_id` 与 `expires_at`；`video list --count 5` 返回条数与字段齐全，但 `ItemIds` 为空时说明这批作品被服务端隐私过滤挡掉了（见下文第 7 条）。
-
-**三个坑，踩过才知道：**
-
-1. **App 可能零窗口。** 进程全在跑（主进程 + gpu + network + renderer + crashpad + 一个 `--stdio` 的 daemon），但 `MainWindowHandle=0`，没有任何顶层窗口。此时 GUI 没法操作，走 CLI 更省事。
-2. **App 的登录态不共享给它的 CLI。** 直接跑 WorkBuddy 自带的 `cli\bin\codebuddy`，会报 `Error: Cannot find module '../dist/codebuddy'`；换同目录的 `dist\codebuddy-lite-wb.mjs` 能启动，但报 `Authentication required. Please use /login command to sign in to your account`，设 `WORKBUDDY_CONFIG_DIR` / `CODEBUDDY_CONFIG_DIR` 也不管用。
-3. **正确入口是全局 `codebuddy`。** 已经登录过的全局 CLI 直接可用，无头跑通：
-
-```powershell
-codebuddy -p "只回四个字：通道正常" --output-format text
-# → 通道正常   exit=0
-```
-
-## 和花叔那版（[huashu-douyin-kit](https://github.com/alchaincyf/huashu-douyin-kit)）什么关系
-
-同一个 CLI，不同的宿主环境。他跑在 Claude Code / Codex / Kimi Code，中间不需要连接器；我们这版额外验证了千问办公（多一层 MCP 连接器和虚拟机 vsock 转发）和 WorkBuddy（自带 shell）。
-
-覆盖面也不一样：他那版是八个碎片玩法，这版是工作台——授权、复盘作品、取文案、查收藏、出报告，都是发内容的人每天要做的动作。
-
-## 装上要三步
-
-> **本机没装，它会先问你一句再动手。** 第一次调用时如果找不到 `douyin-open-cli`（MCP 版是 `dy_*` 工具一个都没出现，shell 版是命令报「找不到」），技能会停下来问你要不要从 GitHub 拉一份装上——约 20 MB，装在你自己用户目录下，不碰系统盘——并把这个仓库地址给你：https://github.com/1396748809/douyin-workbench
->
-> 你说「下」它才下；说别的就停在那，不会自己偷偷装。**唯一的源是上面这个仓库**，不走镜像、不换第三方下载站。
-
-### 1. 装 CLI
-
-`douyin-open-cli` 装到本机（约 20 MB 二进制），装完先验：
-
-```powershell
-douyin-open-cli --version    # 期望 1.0.12 或更新
-douyin-open-cli auth status --output json  # 期望 logged_in: true；没登录会返回 false，要先 auth login
-```
-
-> **只有「转成文字稿」这一件事才需要 Python。** 只查数据、取文案，装完 CLI 就够了；要转写时本机得有 Python 3（<https://www.python.org/downloads/>，Windows 安装界面**必须勾 `Add python.exe to PATH`**）和 `faster-whisper`（首次会下载几百 MB 模型）。缺 Python 时技能会在对话里直接说「缺的是 Python」并给这个下载地址，不会含糊丢一句「环境不支持」；装完回一句话就能继续，不用重装技能。
-
-### 2. 扫码授权
-
-```powershell
-douyin-open-cli auth login --begin --output json
-```
-
-返回里带 `qr_image_path` 与 `verification_url`，把二维码给用户扫；随后轮询：
-
-```powershell
-douyin-open-cli auth login --complete --output json
-```
-
-`status:"success"` 就通了。已登录时 `--begin` 会直接返回 `reused:true`，要换号才加 `--force`（需用户明确要求）。 PowerShell 会把 `QR image: <路径>` 这行报成 `NativeCommandError`，用 `2>&1` 接住即可。
-
-### 3. 按宿主接上
-
-**自带 shell 的宿主（DS Bot / WorkBuddy）**：不用额外配置，把 shell 版 `SKILL.md` 放进技能目录即可。
-
-**千问办公**：首选让它用内置的「此电脑」直接跑 CLI——**不用装连接器、不用改配置**。2026-12-05 实测：在对话里说「用此电脑执行 douyin-open-cli auth status --output json」，1 分 19 秒返回，拿到的有效期与本机直跑 CLI 逐字一致。用这条路要先告诉它两件事：
-
-1. 它会弹「已允许操作」，点允许就行（一条命令有时弹两次）。
-2. 要数字的命令必须加一句「**把原始输出原样贴出来，不要总结、不要翻译**」，否则它会把 JSON 加工成中文摘要，数字就不可信了。
-
-只有想挂 MCP 连接器时，才在 `%USERPROFILE%\.qwenworkcn\mcp.json` 里加一个 stdio server，指向安装器写好的 `server.ps1`（路径按 `%LOCALAPPDATA%` 现算，别抄死某个用户名）：
-
-```json
-{
-  "mcpServers": {
-    "douyin": {
-      "command": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "C:\\Users\\<你>\\AppData\\Local\\douyin-ai-toolbox\\mcp\\server.ps1"]
-    }
-  }
-}
-```
-
-两条硬约束：
-
-- **server 名不能带点**，用 `douyin`，别写 `douyin.cli`——点在这个产品里是路径分隔符，会被直接拒。
-- **配置只在客户端启动时读一次**，改完必须重启千问办公，重启前看到旧状态是正常的。
-
-### 4. 放技能
-
-把对应版本的 `SKILL.md` 放到上表里那个目录。千问办公刷新技能页就会识别（已安装数 +1）。界面上的「+ 添加 → 上传技能」是另一条路，效果一样。
-
-想让它在中英文界面都显示得好看，再往同一个目录放一份 `.skill-metadata.yaml`——中英繁港日葡六套显示名、描述和示例问法。结构和生成方法见 [qwen/README.md](qwen/README.md)。
-
-## 能查什么、不能查什么（写在前面省得你试）
-
-| # | 要做的事 | 能不能 | 走哪条命令 |
-|---|---|---|---|
-| 1 | **扫码授权 / 看授权状态** | ✅ 能 | `auth login` / `auth status` |
-| 2 | **查自己的作品列表** | ✅ 能 | `video list --count N`（1–30，默认 20） |
-| 3 | **取一条视频的文案 / 结构** | ✅ 能 | `video text --video-id <id>`、`video parse --video-id <id>` |
-| 4 | **查自己的收藏** | ✅ 能 | `user favorites --count N` |
-| 5 | 查任意视频下的评论 | ❌ 不能 | 1.0.12 没有 `comment` 子命令 |
-| 6 | 搜选题 / 搜账号 | ❌ 不能 | 没有 `search` 子命令 |
-| 7 | 查别人作品的详情 | ❌ 不能 | 接口不开放，别拿搜索结果里的标题当详情 |
-| 8 | 下载视频文件 | ❌ 不能 | 只给元数据和文案，不拉媒体流；要文件得在抖音 App 里存 |
-| 9 | 发布 / 投稿（文案、图文、视频） | ❌ 不能 | 没有 `publish` / `upload` 子命令，投稿只能在抖音 App 里做 |
-| 10 | 删作品 | ❌ 不能 | 工具集里没有 |
-
-另外两条常被问的：**自己作品的播放和点赞** 可能取不到——`video list` 有时整批被 `block_douyin_connector_privacy_video` 过滤（`ItemIds: []`、`AwemeList: []`），这是服务端隐私过滤，换 token 也没用，遇到就明说「本次未取到」。**旧版本曾把 `search all`、`comment list`、`video publish` 写进文档，那是错的**，1.0.12 里都不存在。
-
-## 扫码成功那一刻：它会给你 6 个选项
-
-授权一过，它不会干巴巴问一句「要做什么」，而是按 A–F 列出来让你挑一个：
-
-| | 选项 | 背后命令 |
+| 宿主 | 技能位置 | 调用方式 |
 |---|---|---|
-| **A** | 看看我最近发的作品与数据 | `video list --count 20` |
-| **B** | 给我一条视频的 id，取它的文案 | `video text --video-id <id>` |
-| **C** | 看看我收藏了什么 | `user favorites --count 20` |
-| **D** | 看授权状态和到期时间 | `auth status --output json` |
-| **E** | 给我出一份最近报告 | 用 A 取到的真实数字出多套版式供你挑 |
-| **F** | 给我一个链接，把口播转成文字稿 | `douyin-download` 技能（需本机 Python） |
+| 千问办公 | `%USERPROFILE%\.qwenworkcn\plugins-custom\douyin-ai-toolbox\skills\douyin-ai-toolbox\SKILL.md` | 安装器落成专家套件；「此电脑」内置 Bash 按完整路径调用 |
+| DS Bot | Agent 的技能目录，例如 `%USERPROFILE%\.agents\skills\douyin-workbench\` | 本机命令工具，按当前 Shell 选择语法 |
+| WorkBuddy | `%USERPROFILE%\.codebuddy\skills\douyin-workbench\` | 自带 Shell，按完整路径调用 |
 
-只列一次，你挑一个它做那一个。挑 B 但没给 id，它只会回一句「把 `video_id` 或分享链接发我」。挑 F 而本机没装 Python，它会当场告诉你缺什么、给你官网链接，装完回一句话就继续，不用重装技能。
+根目录 [SKILL.md](SKILL.md) 提供路由；[qwen/SKILL.md](qwen/SKILL.md) 是安装包里的千问版；[workbuddy/SKILL.md](workbuddy/SKILL.md) 是 Shell 版。保留仓库的中英元数据；千问分发版 frontmatter 只用 name 和 description。
 
-挑 E 时它先取完真数，再把同一份数字套多套版式（大字报 / 三栏卡片 / 深色数据墙 / 时间轴 / 极简白 / 动漫风）。**图里的字是程序写进 HTML 或直接绘制出来的，不交给文生图**——文生图会画错中文、会编数字。有本机 shell 的宿主（DS Bot / WorkBuddy）直接出 PNG；千问办公没有终端时给 HTML，要 PNG 得回主机重出一遍。
+Bash（千问「此电脑」）：
 
-## 千问办公专属的四个坑
-
-1. **界面里没有连接器 ≠ 配置错。** 配置只在启动时加载，没有热更新；连接器卡片列的工具名如果是旧的（`dy_search` / `dy_publish`），那是旧版本残留，实际能用的是 7 个 `dy_*`。
-2. **server 名字里不能有点。** 见上。
-3. **agent 跑在虚拟机，MCP 跑在主机。** 中间走 vsock 转发。所以「配置对但调不通」和「配置错」表现一模一样，都是超时。分不清时先调一次最轻的工具探一下，或干脆走内置命令通道。
-4. **这个环境里不一定有终端。** 别跟用户说「请运行 `douyin-open-cli search xxx`」——那命令不存在；也别让他自己开 PowerShell，宿主有命令执行通道就自己跑。
-
-## 三条硬规则
-
-1. **数字只从 CLI 返回值里取。** 没返回的写「未取到」，不推断、不「大约」。
-2. **发布不可逆，而 CLI 也发不了。** 别答应「帮你发上去」，让用户在抖音 App 里做。
-3. **报数必须带口径**：「本次 `video list` 返回 N 条，`--count` 上限 30，不代表全部作品」。
-
-## 目录
-
-```
-SKILL.md                    # MCP 版技能（千问办公这类走连接器的宿主）
-workbuddy/SKILL.md          # shell 版技能（DS Bot / WorkBuddy 这类自带 shell 的宿主）
-qwen/README.md              # 千问办公六语言显示配置怎么配（可选）
-references/install.md       # 三步安装的完整版 + 排障顺序
-LICENSE                     # MIT
+```bash
+"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" -v
+"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" auth status --output json
 ```
 
-## 许可
+Windows PowerShell：
 
-MIT。你拿去改、商用、再分发都行。
+```powershell
+$exe = Join-Path $env:LOCALAPPDATA 'douyin-open-cli\bin\douyin-open-cli.exe'
+if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'CLI_FILE_NOT_FOUND' }
+& $exe -v
+& $exe auth status --output json
+& $exe video list --count 5 --output json
+```
+
+`$LOCALAPPDATA` 属于 Bash，`$env:LOCALAPPDATA` 属于 PowerShell，`%LOCALAPPDATA%` 属于命令提示符。每次工具调用可能启动新进程，不假定变量能跨调用保留。
+
+## 可选连接器
+
+直接命令通道不依赖连接器。安装器仍保留 `mcp/server.ps1` 及千问同名 `douyin` 配置的合并写入，以兼容既有安装；默认不修改其它产品的配置。
+
+服务端实现 7 个工具：`dy_help`、`dy_run`、`dy_auth`、`dy_works`、`dy_text`、`dy_favorites`、`dy_self`。这只是服务端清单；只有当前会话真正暴露了它们才能调用。安装器自检成功不代表千问已经把工具挂进当前会话。工具不在时按完整路径走命令通道。
+
+`mcp/server.mjs` 是已废弃的 Node 兼容文件，新安装不用它。详见 [安装与排障](references/install.md)。
+
+## 数据报告与扫码后菜单
+
+🔐 授权完成后，提供作品、单条文案、收藏、授权状态、最近报告这几个入口，等用户选。选报告时先取真实数据；若作品数据被过滤，就报告缺失，不能生成带假数字的看板。可用数据够时，同一份数字可套大字报、三栏卡片、深色数据墙、时间轴、极简白、动漫风六套版式供选择。
+
+图片中的中文与数字由程序排进 HTML 或直接绘制，不交给文生图。视频文件下载、口播转写属于另外的技能；本安装包不包含其运行依赖，不能当作本 CLI 的功能承诺。
+
+## WorkBuddy 的已知差异
+
+WorkBuddy 的 App 与其附带 CLI 不一定共享登录态；本机历史验证使用已登录的全局 `codebuddy` v2.184.0。技能目录是 `~/.codebuddy/skills`。App 进程存在也可能没有可捕获的顶层窗口，不能仅凭进程存在判定 GUI 可操作。
+
+## 与花叔那版的关系
+
+[huashu-douyin-kit](https://github.com/alchaincyf/huashu-douyin-kit) 同样使用抖音 CLI；本仓库侧重 Windows 小白安装、千问命令通道和真实返回的验收。其它仓库写出的子命令不能替代本机 `-v` / `--help` 的能力证据。
+
+## 隐私与许可
+
+CLI 与抖音官方服务通信，凭据由本机 CLI 管理，安装包不包含个人登录态。通过 AI 宿主查询的输出会进入当前会话；不读取或展示 token、Cookie、密钥文件。
+
+本仓库自编写的技能、脚本按 [MIT](LICENSE) 开源。随包的抖音官方 CLI 是第三方二进制，使用及再分发条件以官方发布物条款为准，本仓库的 MIT 不替代其许可。

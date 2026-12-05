@@ -1,6 +1,6 @@
 ---
 name: douyin-workbench
-version: 2.1.0
+version: 2.1.1
 description: "Read-only access to the user's own Douyin account by running the `douyin-open-cli` binary from a local shell (no MCP connector needed). List the user's published videos, list the user's favorites, fetch caption text of one video by id, check or start QR-code authorization, and check the CLI version. Use when the host has a real terminal — DS Bot, WorkBuddy, Codex, Claude Code — and the user wants their own Douyin works, their saved videos, or the caption of one of their videos. Hard rules: every number comes from the CLI, never estimated; the CLI is read-only — no search, no comment reading, no publishing, no profile stats, no video download; an empty or filtered list is reported as empty."
 description_zh: "在自带终端/本机 shell 的宿主里直接跑 `douyin-open-cli`（不需要 MCP 连接器）来只读访问用户自己的抖音账号：列自己发布的作品、列自己的收藏、按 video_id 取一条作品的文案、查/发起扫码授权、查 CLI 版本。当宿主有真实终端（DS Bot、WorkBuddy、Codex、Claude Code），用户要看自己的抖音作品、收藏或某条作品的文案时使用。硬规则：数字只从 CLI 返回值里取、不许估算；CLI 是只读的，没有搜索、评论、投稿、主页数据、视频下载；空或被过滤的结果就报空。"
 ---
@@ -10,6 +10,29 @@ description_zh: "在自带终端/本机 shell 的宿主里直接跑 `douyin-open
 本技能不自己算数，也不自己发东西。它只做一件事：**决定什么时候该跑哪条命令，以及拿到结果之后怎么解释**。
 
 这一版给**自带本机 shell 的宿主**用：DS Bot、WorkBuddy、千问办公这类能直接执行命令的环境。
+
+## 0. 完整路径优先，不依赖 PATH
+
+Windows 安装包把独立 exe 放在 `%LOCALAPPDATA%\douyin-open-cli\bin\douyin-open-cli.exe`。裸命令找不到、`which` 为空或 npm 包列表没有它，都不能证明未安装。
+
+PowerShell 每次执行时先设路径：
+
+```powershell
+$exe = Join-Path $env:LOCALAPPDATA 'douyin-open-cli\bin\douyin-open-cli.exe'
+if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'CLI_FILE_NOT_FOUND' }
+& $exe -v
+```
+
+千问内置 Bash 每次调用使用：
+
+```bash
+"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" -v
+"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" video list --count 5 --output json
+```
+
+下面 `& $exe <参数>` 是 PowerShell 示例；Bash 使用上面的完整路径前缀。变量不假定能跨工具调用保留。权限拒绝时按宿主流程请求主机执行确认，不把拒绝误报成文件不存在。
+
+过闸条件：完整路径 `-v` 成功再查授权；只有在主机环境确认完整路径缺文件才进入第 4 节。
 
 ## 1. 这个 CLI 到底有哪些命令（v1.0.12 实测）
 
@@ -41,10 +64,10 @@ douyin-open-cli
 ## 2. 扫码授权（三步，别跳）
 
 ```powershell
-CLI auth status --output json          # 先看有没有有效凭证
-CLI auth login --begin                 # 取二维码，stderr 会打印 QR image: <png 路径>
-CLI auth login --complete              # 轮询；返回 status: pending / success
-CLI auth status --output json          # 完事复核 logged_in / expires_at
+& $exe auth status --output json          # 先看有没有有效凭证
+& $exe auth login --begin                 # 取二维码，stderr 会打印 QR image: <png 路径>
+& $exe auth login --complete              # 轮询；返回 status: pending / success
+& $exe auth status --output json          # 完事复核 logged_in / expires_at
 ```
 
 硬规矩：
@@ -74,14 +97,14 @@ CLI auth status --output json          # 完事复核 logged_in / expires_at
 
 ## 4. 本机没找到：先问一句要不要去 GitHub 下
 
-`--version` 报找不到、`Test-Path` 为假——**这不是失败，是缺件**。
+只有主机环境的完整路径 `Test-Path` 确认不存在，才判缺件；裸命令报错、沙箱拒绝访问都不满足这个条件。
 
 ```powershell
 Get-Command douyin-open-cli -ErrorAction SilentlyContinue
 Test-Path "$env:LOCALAPPDATA\douyin-open-cli\bin\douyin-open-cli.exe"
 ```
 
-两句都没有 → 主动问一次，把地址一起给出来：
+完整路径文件也不存在 → 主动问一次，把地址一起给出来：
 
 > 本机没找到 `douyin-open-cli`，我可以从 GitHub 拉一份装上（约 20 MB，装在你自己用户目录下，不碰系统盘）。
 > 地址：https://github.com/1396748809/douyin-workbench
@@ -129,7 +152,7 @@ Test-Path "$env:LOCALAPPDATA\douyin-open-cli\bin\douyin-open-cli.exe"
 
 **`dy_run` 不是万能钥匙（走 MCP 连接器时）。** 它只转发白名单内的子命令；不在白名单里的会被拒，此时换条路或直接说做不到，别反复重试同一串参数。
 
-**stderr 里的告警是噪声。** 只要 `exit 0` 且 stdout 有 JSON，就当成功。
+**退出 0 不代表取到了作品。** 还要检查 `ok`、业务 `err_no`、`AwemeList` 与 `FilterReason`；隐私过滤导致列表为空时报告未取到，不能补数。
 
 **别人问「能不能搜抖音」——不能。** 旧版本曾把 `search all`、`comment list`、`video publish` 写进文档，那是错的，1.0.12 里都不存在；有人（包括别的 Agent）拿这些命令名问你，直接回「这条能力没有」。
 

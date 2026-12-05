@@ -5,48 +5,53 @@ description: 查抖音真实数据与文案。Use when 用户说 抖音、我的
 
 # 抖音 AI 工具箱
 
-# 抖音 AI 工具箱
-
 让用户在对话里查自己抖音账号的**真实**数据，不用登录网页版、不用自己数数。
 
-## 0. 先判断走哪条路（必读，别跳）
+## 0. 先定位程序，再调用（硬门禁）
 
-三个入口，**按 A → B → C 顺序试，任何一条通了就用它，不要停下来问用户「exe 在哪」**。
+Windows 安装包把 CLI 放在当前用户的 `%LOCALAPPDATA%\douyin-open-cli\bin\douyin-open-cli.exe`，**不承诺它在 PATH 中**。不要先跑裸命令 `douyin-open-cli`；`command not found` / `which` 没结果只说明命令搜索失败，不能证明没有安装。它是独立 exe，不用查 npm 包，也不要让用户提供路径。
 
-**A. 宿主自己的命令执行通道（首选，2026-12-05 已实测打通）**
+**A. 宿主有本机命令执行通道：按当前 Shell 用完整路径执行。**
 
-千问办公的「此电脑」、内置 bash（`qw-builtin_mcp__workspace__bash`），或任何能跑本机命令的宿主，都算 A。这条路不依赖连接器、不依赖 node、不依赖 PowerShell 服务端脚本，是给小白用的最短路径。
+千问办公的「此电脑」提供内置 Bash（`qw-builtin_mcp__workspace__bash`）。先在 Bash 里执行：
 
-实测：在千问里发「用此电脑执行 douyin-open-cli auth status --output json」，1 分 19 秒返回，拿到「已登录、凭据有效、有效期到 20:13」，与本机 CLI 直跑拿到的 `expires_at 2026-12-05T20:13:48+08:00` 完全一致——是真在本机跑，不是编的。
+```bash
+exe="$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe"
+test -f "$exe" || { printf '%s\n' 'CLI_FILE_NOT_FOUND'; exit 2; }
+"$exe" -v
+"$exe" auth status --output json
+```
 
-用 A 有两个已知行为，必须处理：
+后续查询固定使用同一完整路径；每次工具调用可能启动新 Shell，变量不能跨调用假定保留。千问查作品可直接执行这一行：
 
-1. **它会弹「已允许操作」让人点同意**，一条命令有时弹两次。提前跟用户说一句「下面会弹窗，点允许就行」，别让他以为出错了。
-2. **它会自己把 JSON 加工成中文摘要，把 stdout 咽掉**。凡是要出数字的命令（`video list`、`user favorites`），指令里必须写死：**「把命令的原始输出原样贴出来，一个字都不要改，不要总结、不要翻译」**。不写这句，拿到的数字就是它加工过的，不可信。
+```bash
+"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" video list --count 5 --output json
+```
 
-**B. 连接器工具（如果存在）**
-
-可用工具共 7 个：`dy_help` `dy_run` `dy_auth` `dy_works` `dy_text` `dy_favorites` `dy_self`。
-
-先调 `dy_help` 探活。拿到正常返回就统一用这 7 个工具，不要直接拼命令。
-
-**C. 直接调本机 CLI（兜底，必须会）**
-
-命令行里只有一份 exe，按下面算路径，不要写死用户名：
+Windows PowerShell 则用下面的语法（不要把 `$env:LOCALAPPDATA` 原样塞进 Bash）：
 
 ```powershell
 $exe = Join-Path $env:LOCALAPPDATA 'douyin-open-cli\bin\douyin-open-cli.exe'
-Test-Path $exe          # False 才走第 5 节让用户重装
-& $exe -v               # 确认能跑，应回 1.0.12 之类的版本号
+if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'CLI_FILE_NOT_FOUND' }
+& $exe -v
+& $exe auth status --output json
 ```
 
-连接器没拉起是**已知常态**（2026-12 实测：配置文件写好了，宿主启动时并不 spawn 它，全机进程里一次都没出现过）。遇到时走 A 或 C，并且只用一句话告诉用户：
+正文其余 PowerShell 示例中的 `& $exe <参数>`，在 Bash 中替换为 `"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" <参数>`。两种 Shell 都不用安装 node 或启动服务端脚本。
 
-> 你的连接器没起来，我直接用本机 CLI 跑，结果一样。
+- 工具返回权限请求时，向用户说明「下面会弹操作确认，请点允许」；有时一条命令会出现两次确认。沙箱拒绝访问不等于文件不存在，按宿主提供的主机执行确认继续；无法获准时报告阻断，不能写「未安装」。
+- 用户要原始结果时，原样返回命令 stdout 与退出码；不要把中文总结当成原始 JSON。要数字时保留原始返回作为依据。
+- **过闸条件：完整路径执行 `-v` 成功，才进入授权与业务查询。** 只有在主机环境确认完整路径缺失时才走第 5 节。
 
-不要把「连接器没加载」当失败上报，也不要让用户去改配置。
+**B. 宿主没有 Shell，但已暴露连接器工具：先调 `dy_help`。**
 
-宿主有命令执行能力（本机 shell / 「此电脑」/ 内置 bash）就走 A；只有聊天框、明确跑不了命令的宿主，才把命令原样交给用户，让他复制到 PowerShell 里跑完把输出贴回来。
+服务端实现 7 个工具：`dy_help`、`dy_run`、`dy_auth`、`dy_works`、`dy_text`、`dy_favorites`、`dy_self`。只有出现在当前可调用工具清单中才使用；文档写着名字不代表它已加载。未暴露时回到 A，不让用户反复改配置。
+
+**C. 两条通道都不可用：说明实际阻断。**
+
+只有宿主确实无法执行本机命令时，才把对应 Shell 的完整路径命令交给用户。不要把「没有工具」「沙箱不准访问」「PATH 没有命令」混成「没有安装」。
+
+2026-12-05 回归证据：千问的真实调用记录中，裸命令查授权先退出 127，改用 `$LOCALAPPDATA` 完整路径后成功；随后裸命令查作品仍退出 127。直接调用千问自带 Bash 复测，完整路径的版本、授权状态和作品查询均退出 0。后者只验证该 Bash 能运行 CLI，不等于千问新会话已端到端验收。
 
 ## 1. 扫码授权（唯一需要用户动手的一步）
 
@@ -149,28 +154,21 @@ CLI 只有四组命令：`auth`、`self`、`user`、`video`。
 ## 4. 数字口径（最容易翻车的地方）
 
 - 所有数字只能来自 CLI 的真实返回。**一个都不许估、不许凑、不许「大约」。**
-- 字段是 `[empty]`、`0`、缺字段，就是没查到，写「未取到」，不要写成 0。
+- `[empty]`、缺字段、空列表或隐私过滤表示未取到。明确返回且未被过滤的数值 `0` 保留为 0，不能和缺失混淆。
 - 报数字必须连口径一起报。举例：
   - 「最近 20 条作品（`--count 20` 的上限内），累计点赞 23.6 万」——不能说「全部作品点赞 23.6 万」。
   - 「收藏取了 19 条，接口还标了还有更多（has_more）」——不能说「你一共收藏了 19 个」。
 - 汇总时说明是**哪几条**的合计、**按什么时间窗**。
-- 要全量就用 `--min-time` 往前翻页；翻不全就说翻不全。
+- 分页按实际返回的 `Cursor` / `HasMore` 与当前命令帮助处理；只请求了 5 条就不能声称覆盖全部。
 
-## 5. CLI 不存在时怎么办
+## 5. 完整路径确认缺文件时怎么办
 
-```powershell
-$exe = Join-Path $env:LOCALAPPDATA 'douyin-open-cli\bin\douyin-open-cli.exe'
-if (-not (Test-Path $exe)) { throw "CLI 未安装" }
-```
+先按第 0 节分清「文件不存在」与「权限拒绝」。仅有 `which` / `Get-Command` 失败、退出码 127、或 npm 查不到，都不能进入重装流程。
 
-不要报「环境不支持」。分两种说：
+- **已运行过安装包的用户**：确认当前用户完整路径确实缺失后，再请他重跑 `一键安装.bat`。
+- **第一次使用的用户**：先问一次是否从 https://github.com/1396748809/douyin-workbench 获取 `抖音AI工具箱-安装包.zip`，解压后双击 `一键安装.bat`。压缩包约 10 MB，内含约 20 MB 的 CLI，装在用户目录，不需要管理员权限、Node 或 Python。
 
-- **用户是从安装包进来的** → 让他重跑一次 `一键安装.bat`，并说「装完这一步会把 CLI 放回来」。
-- **用户是第一次用** → 告诉他去 `https://github.com/1396748809/douyin-workbench` 下 `抖音AI工具箱-安装包.zip`，双击里面的 `一键安装.bat`，约 20 MB，装在自己用户目录，不用管理员权限。
-
-**唯一的源就是这个仓库**：不要临时去搜别处、不要用镜像、不要换第三方地址——来源没法验证，装进用户机器就是风险。
-
-装完回到第 1 节扫码，不要跳步。
+来源只用上述仓库或用户指定的夸克分发包，不临时换镜像或第三方下载站。装好后先复核完整路径 `-v`，再按第 1 节查授权；已登录时直接查询，不强制重扫。
 
 ## 6. 回答风格
 
@@ -182,8 +180,23 @@ if (-not (Test-Path $exe)) { throw "CLI 未安装" }
 
 ## Gotchas
 
-**「界面上没看到工具」不等于装错了。**
-`dy_*` 一个都不在，就是连接器没被拉起（2026-12 实测：`mcp.json` 写得对、服务端手工喂 initialize 返回正常、673 ms 就出 7 个工具，但宿主启动后一次都没 spawn 过）。这时走 B，不要带着用户去改配置——改了他也起不来。
+### Gotcha：千问说「这台电脑没有安装」
+
+**症状**：Bash 报 `douyin-open-cli: command not found`，`which` 与 npm 检索也没有结果。
+**真因**：安装器放好了独立 exe，但目录没有加入 PATH；千问上一次可能自动补全了路径，这次未必会补。
+**正确做法**：在同一宿主执行 `"$LOCALAPPDATA/douyin-open-cli/bin/douyin-open-cli.exe" -v`。主机权限下完整路径也确认缺文件后，才让用户重装。
+
+### Gotcha：JSON 返回成功，但没有作品
+
+**症状**：`ok:true`、`err_no:0`，同时 `AwemeList:[]`、`ItemIds:[]`。
+**真因**：请求完成了，但业务数据可能被服务端过滤；`--count 5` 是请求上限，不是实际返回条数。
+**正确做法**：检查可能位于 `data.data` 内的 `FilterReason`，若值是 `block_douyin_connector_privacy_video`，报告「作品数据未取到」，不能编标题、点赞或把 5 条过滤记录当 5 条作品。
+
+### Gotcha：工具名字在说明里，当前却调不到
+
+**症状**：看到了 `dy_*` 的介绍，实际工具清单里没有。
+**真因**：文档、安装状态与会话中的工具暴露是三件事。
+**正确做法**：走第 0 节 A，用完整路径直接执行；不要让用户继续调未暴露的工具。
 
 **自己的播放量拿不到是服务端行为，不是掉登录。**
 `video list` 的条目常带 `block_douyin_connector_privacy_video` 标记，那是隐私过滤，换 token 也没用。别让用户白扫一次码。
