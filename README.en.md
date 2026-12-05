@@ -34,7 +34,7 @@ An existing valid login needs no new scan. Old tasks may retain an old skill sna
 
 The installer puts the standalone exe at `%LOCALAPPDATA%\douyin-open-cli\bin\douyin-open-cli.exe`. It does not add it to PATH. A bare `douyin-open-cli` command can therefore exit 127 even when the binary is installed and working. npm is unrelated.
 
-Real Qwen tool records from 2026-12-05 show a bare authorization query failing, then succeeding after Qwen retried the full path. A later bare video query failed again. Invoking the same bundled Bash directly confirmed that full-path version, authorization and video queries exit 0. That verifies executable access through this Bash; a post-fix video query from a fresh Qwen task still needs its own actual tool record.
+Real Qwen tool records from 2026-12-05 show a bare authorization query failing, then succeeding after Qwen retried the full path. A later bare video query failed again. Invoking the same bundled Bash directly confirmed that full-path version, authorization and video queries exit 0. A subsequent real Qwen task executed the full-path video query in 28 seconds, exited 0 and returned the original JSON. This verifies the Qwen-to-local-CLI-to-Douyin execution route; actual video data retrieval remains a separate check below.
 
 Bash, including Qwen's built-in tool:
 
